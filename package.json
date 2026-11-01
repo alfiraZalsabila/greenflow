@@ -12,6 +12,7 @@
     "dev": "npm run build -w @greenflow/shared && concurrently -n api,web -c green,cyan \"npm run dev -w @greenflow/backend\" \"npm run dev -w @greenflow/frontend\"",
     "emulator": "firebase emulators:start --project demo-greenflow",
     "seed:admin": "npm run seed:admin -w @greenflow/backend",
+    "seed:demo": "npm run seed:demo -w @greenflow/backend",
     "build": "npm run build -w @greenflow/shared && npm run build -w @greenflow/backend && npm run build -w @greenflow/frontend",
     "lint": "npm run lint -w @greenflow/shared && npm run lint -w @greenflow/backend && npm run lint -w @greenflow/frontend",
     "test": "npm run test -w @greenflow/backend"

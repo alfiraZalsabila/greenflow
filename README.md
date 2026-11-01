@@ -29,6 +29,7 @@ cp backend/.env.example backend/.env
 
 npm run emulator           # Auth :9099, Firestore :8080, UI :4000
 npm run seed:admin         # buat/promosikan admin pertama
+npm run seed:demo          # (opsional) buat data dummy untuk simulasi
 npm run dev                # backend :3000 + frontend :5173
 ```
 
@@ -42,11 +43,35 @@ cookie sesi `SameSite=Strict` tetap bekerja pada satu origin.
 Bawaan contoh: `admin@greenflow.local`.
 
 ```bash
-ADMIN_SEED_PASSWORD=adminrahasia npm run seed:admin
+npm run seed:admin
 ```
 
-Data emulator bersifat sementara dan hilang saat emulator dihentikan. Untuk
-mengulang dari awal, jalankan ulang emulator lalu `npm run seed:admin`.
+### Data simulasi (opsional)
+
+`npm run seed:demo` membuat data dummy untuk simulasi dashboard tanpa perlu
+ESP32 fisik:
+
+- **Lahan demo** (`lh-demo-01`) dengan parameter Fuzzy Sugeno bawaan
+- **Perangkat** (pengendali `gf-01`, sensor `sen-01`, pompa `pmp-01`)
+- **6 telemetri terakhir** (30 menit terakhir) menunjukkan siklus kelembapan: kering → lembap → basah
+- **2 riwayat penyiraman** (otomatis)
+
+Cocok untuk testing UI dashboard sebelum ada hardware ESP32.
+
+```bash
+npm run seed:demo
+```
+
+**Data emulator bersifat sementara** — hilang saat emulator dihentikan. Untuk
+mengulang dari awal:
+
+```bash
+# Hentikan emulator dan dev server (Ctrl+C)
+npm run emulator           # mulai ulang
+npm run seed:admin         # rekrasi admin
+npm run seed:demo          # rekrasi data demo (opsional)
+npm run dev                # mulai dev server lagi
+```
 
 Perintah lain:
 
