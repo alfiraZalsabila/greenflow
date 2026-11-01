@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useSuspenseQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState, useEffect } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -63,8 +63,20 @@ export default function ParameterPage() {
   const [isEditOpen, setIsEditOpen] = useState(false);
   const queryClient = useQueryClient();
 
+  const form = useForm<ParameterForm>({
+    resolver: zodResolver(parameterSchema),
+    defaultValues: {
+      keringSec: 60,
+      lembapSec: 120,
+      basahSec: 180,
+      ambangKering: 30,
+      titikTengah: 45,
+      ambangCukup: 60,
+    },
+  });
+
   // Fetch lahan list
-  const { data: lahanList = [] } = useSuspenseQuery({
+  const { data: lahanList = [] } = useQuery({
     queryKey: ["lahan"],
     queryFn: async () => {
       const result = await api.get<{ lahan: LahanData[] }>("/lahan");
@@ -73,7 +85,7 @@ export default function ParameterPage() {
   });
 
   // Fetch parameter for selected lahan
-  const { data: parameter, isLoading: paramLoading } = useSuspenseQuery({
+  const { data: parameter, isLoading: paramLoading } = useQuery({
     queryKey: ["parameter", lahanId],
     queryFn: async () => {
       if (!lahanId) return null;
@@ -84,23 +96,22 @@ export default function ParameterPage() {
         return null;
       }
     },
+    enabled: !!lahanId,
   });
 
-  const form = useForm<ParameterForm>({
-    resolver: zodResolver(parameterSchema),
-  });
-
-  // Update form values when parameter loads
-  if (parameter) {
-    form.reset({
-      keringSec: parameter.keringSec,
-      lembapSec: parameter.lembapSec,
-      basahSec: parameter.basahSec,
-      ambangKering: parameter.ambangKering,
-      titikTengah: parameter.titikTengah,
-      ambangCukup: parameter.ambangCukup,
-    });
-  }
+  // Update form when parameter loads
+  useEffect(() => {
+    if (parameter) {
+      form.reset({
+        keringSec: parameter.keringSec,
+        lembapSec: parameter.lembapSec,
+        basahSec: parameter.basahSec,
+        ambangKering: parameter.ambangKering,
+        titikTengah: parameter.titikTengah,
+        ambangCukup: parameter.ambangCukup,
+      });
+    }
+  }, [parameter, form]);
 
   const updateMutation = useMutation({
     mutationFn: async (data: ParameterForm) => {
@@ -110,7 +121,6 @@ export default function ParameterPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["parameter", lahanId] });
       setIsEditOpen(false);
-      form.reset();
     },
   });
 
@@ -211,7 +221,7 @@ export default function ParameterPage() {
                       </DialogDescription>
                     </DialogHeader>
 
-                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                    <form onSubmit={form.handleSubmit(onSubmit as any)} className="space-y-4">
                       <Field>
                         <FieldLabel htmlFor="keringSec">Durasi Kering (detik)</FieldLabel>
                         <input
