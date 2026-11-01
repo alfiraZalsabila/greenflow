@@ -584,6 +584,129 @@ async function seedDemo() {
   }
   console.log(`   ✓ ${totalWaterings} riwayat penyiraman dibuat`);
 
+  // 6. Buat parameter untuk setiap lahan
+  console.log("\n6️⃣  Membuat parameter lahan...");
+  for (const config of deviceConfigs) {
+    await db.collection("parameter").doc(config.lahanId).set({
+      lahanId: config.lahanId,
+      keringSec: 60,
+      lembapSec: 120,
+      basahSec: 180,
+      ambangKering: 30,
+      titikTengah: 45,
+      ambangCukup: 60,
+      dibuatPada: nowUtc(),
+      diperbaruiPada: nowUtc(),
+      diperbaruiOleh: admin.uid,
+      versiSkema: 1,
+    });
+    console.log(`   ✓ Parameter untuk ${config.lahanId}`);
+  }
+
+  // 7. Buat kalibrasi untuk setiap sensor
+  console.log("\n7️⃣  Membuat kalibrasi sensor...");
+  for (const config of deviceConfigs) {
+    const sensor = config.perangkat.find((p) => p.tipe === "sensor");
+    if (sensor) {
+      await db.collection("kalibrasi").doc(sensor.id).set({
+        deviceId: sensor.id,
+        lahanId: config.lahanId,
+        adcKering: 3500,
+        adcBasah: 1500,
+        dibuatPada: nowUtc(),
+        diperbaruiPada: nowUtc(),
+        diperbaruiOleh: admin.uid,
+        versiSkema: 1,
+      });
+      console.log(`   ✓ Kalibrasi untuk ${sensor.id}`);
+    }
+  }
+
+  // 8. Buat notifikasi sampel
+  console.log("\n8️⃣  Membuat notifikasi sampel...");
+  const notificationSamples = [
+    {
+      tipe: "kering_soil" as const,
+      lahanId: "lh-demo-01",
+      perangkatId: "gf-01",
+      pesan: "Tanah di Lahan Sawi sudah kering, penyiraman segera dimulai",
+      severity: "warning" as const,
+      time: now - 2 * 60 * 60 * 1000,
+    },
+    {
+      tipe: "sensor_error" as const,
+      lahanId: "lh-demo-02",
+      perangkatId: "sen-02",
+      pesan: "Sensor kelembapan mengalami gangguan, kalibrasi diperlukan",
+      severity: "error" as const,
+      time: now - 90 * 60 * 1000,
+    },
+    {
+      tipe: "pump_failure" as const,
+      lahanId: "lh-demo-03",
+      perangkatId: "pmp-03",
+      pesan: "Pompa tidak merespon perintah, periksa koneksi",
+      severity: "error" as const,
+      time: now - 60 * 60 * 1000,
+    },
+    {
+      tipe: "manual_trigger" as const,
+      lahanId: "lh-demo-01",
+      perangkatId: "gf-01",
+      pesan: "Penyiraman manual dimulai oleh admin",
+      severity: "info" as const,
+      time: now - 30 * 60 * 1000,
+    },
+    {
+      tipe: "system_alert" as const,
+      lahanId: "lh-demo-02",
+      perangkatId: "gf-02",
+      pesan: "Firmware update tersedia untuk perangkat ini",
+      severity: "info" as const,
+      time: now - 15 * 60 * 1000,
+    },
+    {
+      tipe: "kering_soil" as const,
+      lahanId: "lh-demo-02",
+      perangkatId: "gf-02",
+      pesan: "Tanah di Lahan Selada mencapai kelembapan optimal",
+      severity: "info" as const,
+      time: now - 10 * 60 * 1000,
+    },
+    {
+      tipe: "pump_failure" as const,
+      lahanId: "lh-demo-01",
+      perangkatId: "pmp-01",
+      pesan: "Pompa Utama sedang dalam operasi normal",
+      severity: "info" as const,
+      time: now - 5 * 60 * 1000,
+    },
+    {
+      tipe: "sensor_error" as const,
+      lahanId: "lh-demo-03",
+      perangkatId: "sen-03",
+      pesan: "Pembacaan sensor stabil kembali",
+      severity: "info" as const,
+      time: now - 2 * 60 * 1000,
+    },
+  ];
+
+  let totalNotifications = 0;
+  for (const notif of notificationSamples) {
+    await db.collection("notifikasi").add({
+      tipe: notif.tipe,
+      lahanId: notif.lahanId,
+      perangkatId: notif.perangkatId,
+      pesan: notif.pesan,
+      severity: notif.severity,
+      baca: false,
+      dibuatPada: Timestamp.fromDate(new Date(notif.time)),
+      versiSkema: 1,
+    });
+    totalNotifications++;
+  }
+  console.log(`   ✓ ${totalNotifications} notifikasi dibuat`);
+
   // 6. Info akses
   console.log("\n✅ Seed data demo selesai!\n");
   console.log("🔐 Data akses:");
@@ -597,6 +720,9 @@ async function seedDemo() {
   console.log(`   • 9 perangkat (3 pengendali, 3 sensor, 3 pompa)`);
   console.log(`   • ${totalReadings} telemetri readings`);
   console.log(`   • ${totalWaterings} riwayat penyiraman`);
+  console.log(`   • 3 parameter lahan`);
+  console.log(`   • 3 kalibrasi sensor`);
+  console.log(`   • ${totalNotifications} notifikasi sampel`);
   console.log(`\n📡 Untuk kirim telemetri ESP32:`);
   console.log(`   POST http://localhost:3000/api/v1/telemetry`);
   console.log(`   Header: {"Authorization": "Bearer ${token}"}`);

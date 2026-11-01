@@ -15,6 +15,10 @@ import lahanRouter from "./modules/lahan/lahan.routes.js";
 import devicesRouter from "./modules/devices/devices.routes.js";
 import readingsRouter from "./modules/readings/readings.routes.js";
 import wateringsRouter from "./modules/waterings/waterings.routes.js";
+import parameterRouter from "./modules/parameter/parameter.routes.js";
+import kalibrasiRouter from "./modules/kalibrasi/kalibrasi.routes.js";
+import notifikasiRouter from "./modules/notifikasi/notifikasi.routes.js";
+import laporanRouter from "./modules/laporan/laporan.routes.js";
 import { healthHandler } from "./routes/health.js";
 
 export const app = express();
@@ -38,6 +42,10 @@ app.use("/api/v1/lahan", csrfProtection, lahanRouter);
 app.use("/api/v1/devices", csrfProtection, devicesRouter);
 app.use("/api/v1/readings", csrfProtection, readingsRouter);
 app.use("/api/v1/waterings", csrfProtection, wateringsRouter);
+app.use("/api/v1/parameter", csrfProtection, parameterRouter);
+app.use("/api/v1/kalibrasi", csrfProtection, kalibrasiRouter);
+app.use("/api/v1/notifikasi", csrfProtection, notifikasiRouter);
+app.use("/api/v1/laporan", csrfProtection, laporanRouter);
 
 app.use(notFound);
 app.use(errorHandler);
