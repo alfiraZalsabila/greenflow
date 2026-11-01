@@ -268,7 +268,7 @@ export default function DashboardPage() {
               Lihat semua event penyiraman otomatis dan manual untuk lahan ini.
             </p>
             <Button
-              variant="outline"
+              variant="ghost"
               size="sm"
               className="mt-4"
               nativeButton={false}
@@ -291,7 +291,7 @@ export default function DashboardPage() {
               Kontrol pompa secara manual untuk keperluan khusus.
             </p>
             <Button
-              variant="outline"
+              variant="ghost"
               size="sm"
               className="mt-4"
               nativeButton={false}
@@ -302,23 +302,6 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
       </div>
-
-      {/* Info box */}
-      <Card className="border-l-4 border-l-green-500">
-        <CardHeader>
-          <CardTitle className="text-title-sm">
-            💚 Sistem Irigasi Otomatis GREENFLOW
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-sm leading-relaxed text-gray-600 dark:text-gray-300">
-            Dashboard menampilkan status real-time kelembapan tanah, kontrol pompa
-            otomatis berdasarkan logika fuzzy Sugeno, dan riwayat lengkap penyiraman.
-            Sistem akan secara otomatis menyiram lahan ketika sensor mendeteksi tanah
-            mulai kering sesuai threshold yang telah dikonfigurasi.
-          </p>
-        </CardContent>
-      </Card>
     </div>
   );
 }

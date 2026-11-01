@@ -1,5 +1,6 @@
 import { getFirestore, type Query, type DocumentData } from "firebase-admin/firestore";
 import { DeviceResponse, DeviceDocument } from "./devices.types.js";
+import { createHash } from "crypto";
 
 const db = getFirestore();
 
@@ -70,6 +71,90 @@ export class DevicesService {
         status: data.status,
         statusTerakhir: data.statusTerakhir,
       };
+    });
+  }
+
+  /**
+   * Buat device baru (admin only)
+   */
+  static async createDevice(
+    data: Omit<DeviceDocument, "id" | "tokenHash" | "tokenHint" | "dibuatPada" | "diperbaruiPada" | "versiSkema">,
+  ): Promise<DeviceResponse> {
+    const now = new Date();
+    
+    // Generate token hash and hint
+    const token = `${data.kodePerangkat}.${Date.now()}`;
+    const tokenHash = createHash("sha256").update(token).digest("hex");
+    const tokenHint = token.slice(-8);
+
+    const deviceData: DeviceDocument = {
+      ...data,
+      id: data.kodePerangkat,
+      tokenHash,
+      tokenHint,
+      dibuatPada: { toDate: () => now } as any,
+      diperbaruiPada: { toDate: () => now } as any,
+      versiSkema: 1,
+    };
+
+    await db.collection("devices").doc(data.kodePerangkat).set(deviceData);
+
+    return {
+      id: data.kodePerangkat,
+      nama: data.nama,
+      tipe: data.tipe,
+      lahanId: data.lahanId,
+      status: data.status,
+      statusTerakhir: data.statusTerakhir,
+    };
+  }
+
+  /**
+   * Update device (admin only)
+   */
+  static async updateDevice(
+    deviceId: string,
+    data: Partial<Omit<DeviceDocument, "id" | "kodePerangkat" | "tokenHash" | "tokenHint" | "dibuatPada" | "diperbaruiPada" | "versiSkema">>,
+  ): Promise<DeviceResponse> {
+    const doc = await db.collection("devices").doc(deviceId).get();
+    if (!doc.exists) {
+      throw new Error("Perangkat tidak ditemukan");
+    }
+
+    const now = new Date();
+    const updateData = {
+      ...data,
+      diperbaruiPada: { toDate: () => now } as any,
+    };
+
+    await db.collection("devices").doc(deviceId).update(updateData);
+
+    const updated = await db.collection("devices").doc(deviceId).get();
+    const deviceData = updated.data() as DeviceDocument;
+
+    return {
+      id: updated.id,
+      nama: deviceData.nama,
+      tipe: deviceData.tipe,
+      lahanId: deviceData.lahanId,
+      status: deviceData.status,
+      statusTerakhir: deviceData.statusTerakhir,
+    };
+  }
+
+  /**
+   * Soft delete device - set status to nonaktif
+   */
+  static async deleteDevice(deviceId: string): Promise<void> {
+    const doc = await db.collection("devices").doc(deviceId).get();
+    if (!doc.exists) {
+      throw new Error("Perangkat tidak ditemukan");
+    }
+
+    const now = new Date();
+    await db.collection("devices").doc(deviceId).update({
+      status: "nonaktif",
+      diperbaruiPada: { toDate: () => now } as any,
     });
   }
 }
