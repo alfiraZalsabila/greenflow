@@ -6,13 +6,6 @@ import { api } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 
 type NotificationType = "kering_soil" | "pump_failure" | "sensor_error" | "manual_trigger" | "system_alert";
 type NotificationSeverity = "info" | "warning" | "error";
@@ -75,11 +68,11 @@ export default function NotifikasiPage() {
   const getSeverityBadge = (severity: NotificationSeverity) => {
     switch (severity) {
       case "info":
-        return <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100">Info</Badge>;
+        return <Badge color="primary" size="sm">Info</Badge>;
       case "warning":
-        return <Badge className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-100">Peringatan</Badge>;
+        return <Badge color="warning" size="sm">Peringatan</Badge>;
       case "error":
-        return <Badge className="bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-100">Error</Badge>;
+        return <Badge color="error" size="sm">Error</Badge>;
     }
   };
 
@@ -176,59 +169,72 @@ export default function NotifikasiPage() {
         </Card>
 
         {/* Notifications Table */}
-        <Card className="p-6">
+        <Card className="p-0">
+          <div className="flex flex-col gap-4 p-5 sm:p-6 xl:flex-row xl:items-center xl:justify-between">
+            <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300">
+              Daftar Notifikasi Sistem ({filtered.length})
+            </h3>
+          </div>
+
           {filtered.length === 0 ? (
-            <div className="flex flex-col items-center justify-center gap-4 py-12 text-center">
+            <div className="flex flex-col items-center justify-center gap-4 px-5 py-12 text-center">
               <div className="text-4xl">📭</div>
-              <p className="text-gray-600 dark:text-gray-400">Tidak ada notifikasi</p>
+              <p className="text-sm text-gray-500 dark:text-gray-400">Tidak ada notifikasi</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableCell isHeader>Tipe</TableCell>
-                    <TableCell isHeader>Pesan</TableCell>
-                    <TableCell isHeader>Severity</TableCell>
-                    <TableCell isHeader>Waktu</TableCell>
-                    <TableCell isHeader>Status</TableCell>
-                    <TableCell isHeader>Aksi</TableCell>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
+              <table className="min-w-full">
+                <thead>
+                  <tr className="border-y border-gray-100 bg-gray-50 dark:border-gray-800 dark:bg-white/3">
+                    {["Tipe", "Pesan", "Severity", "Waktu", "Status", "Aksi"].map((label) => (
+                      <th
+                        key={label}
+                        className="px-5 py-3 text-start text-xs font-medium whitespace-nowrap text-gray-500 dark:text-gray-400"
+                      >
+                        {label}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
                   {filtered.map((notif) => (
-                    <TableRow
+                    <tr
                       key={notif.id}
-                      className={notif.baca ? "" : "bg-blue-50 dark:bg-blue-900/10"}
+                      className={`hover:bg-gray-50/60 dark:hover:bg-white/2 ${
+                        notif.baca ? "" : "bg-blue-50/50 dark:bg-blue-900/10"
+                      }`}
                     >
-                      <TableCell className="text-2xl">
-                        {getTypeIcon(notif.tipe)} {getTypeLabel(notif.tipe)}
-                      </TableCell>
-                      <TableCell className="text-sm">
-                        <p className="max-w-xs truncate">{notif.pesan}</p>
+                      <td className="px-5 py-4 text-sm font-medium text-gray-800 dark:text-white/90 whitespace-nowrap">
+                        <span className="mr-2">{getTypeIcon(notif.tipe)}</span>
+                        {getTypeLabel(notif.tipe)}
+                      </td>
+                      <td className="px-5 py-4 text-sm text-gray-600 dark:text-gray-300">
+                        <p className="max-w-md">{notif.pesan}</p>
                         {notif.perangkatId && (
-                          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                          <p className="mt-0.5 text-xs text-gray-400 dark:text-gray-500">
                             Perangkat: {notif.perangkatId}
                           </p>
                         )}
-                      </TableCell>
-                      <TableCell>{getSeverityBadge(notif.severity)}</TableCell>
-                      <TableCell className="text-sm">
+                      </td>
+                      <td className="px-5 py-4 whitespace-nowrap">
+                        {getSeverityBadge(notif.severity)}
+                      </td>
+                      <td className="px-5 py-4 text-sm whitespace-nowrap text-gray-600 dark:text-gray-300">
                         {new Date(notif.dibuatPada).toLocaleString("id-ID")}
-                      </TableCell>
-                      <TableCell>
+                      </td>
+                      <td className="px-5 py-4 whitespace-nowrap">
                         {notif.baca ? (
-                          <Badge className="bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-100">
+                          <Badge color="gray" size="sm">
                             Dibaca
                           </Badge>
                         ) : (
-                          <Badge className="bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100">
+                          <Badge color="success" size="sm">
                             Baru
                           </Badge>
                         )}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex gap-1">
+                      </td>
+                      <td className="px-5 py-4 whitespace-nowrap">
+                        <div className="flex items-center gap-1">
                           {!notif.baca && (
                             <Button
                               size="sm"
@@ -242,19 +248,25 @@ export default function NotifikasiPage() {
                           <Button
                             size="sm"
                             variant="ghost"
+                            className="text-red-500 hover:bg-red-50 hover:text-red-600 dark:text-red-400 dark:hover:bg-red-500/10"
                             onClick={() => deleteMutation.mutate(notif.id)}
                             disabled={deleteMutation.isPending}
                           >
                             Hapus
                           </Button>
                         </div>
-                      </TableCell>
-                    </TableRow>
+                      </td>
+                    </tr>
                   ))}
-                </TableBody>
-              </Table>
+                </tbody>
+              </table>
             </div>
           )}
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 px-5 py-3 text-xs text-gray-500 sm:px-6 dark:border-gray-800 dark:text-gray-400">
+            <span>{filtered.length} notifikasi ditampilkan</span>
+            <span>Pembaruan otomatis aktif setiap 30 detik.</span>
+          </div>
         </Card>
       </div>
     </>
