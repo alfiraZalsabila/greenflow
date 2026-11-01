@@ -10,7 +10,6 @@ import {
   getFirestore,
   FieldValue,
   Timestamp,
-  serverTimestamp,
 } from "firebase-admin/firestore";
 import { getAuth } from "firebase-admin/auth";
 import { config } from "dotenv";
@@ -309,7 +308,7 @@ async function seedDemo() {
   ];
 
   for (let i = 0; i < readings.length; i++) {
-    const r = readings[i];
+    const r = readings[i]!;
     const deviceReadAtTs = Timestamp.fromDate(new Date(r.time));
     const deviceReadAtStr = deviceReadAtTs.toDate().toISOString();
     const readingId = `${pengendaliKode}_${deviceReadAtStr.replace(/[^\dT]/g, "")}Z`;
@@ -393,7 +392,7 @@ async function seedDemo() {
   ];
 
   for (let i = 0; i < wateringEvents.length; i++) {
-    const w = wateringEvents[i];
+    const w = wateringEvents[i]!;
     const wId = `wtr-${Date.now()}-${i}`;
 
     await db.collection("waterings").doc(wId).set({

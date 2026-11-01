@@ -11,6 +11,9 @@ import { requestId } from "./middleware/request-id.js";
 import { authRouter } from "./modules/auth/auth.routes.js";
 import { profileRouter } from "./modules/profile/profile.routes.js";
 import { usersRouter } from "./modules/users/users.routes.js";
+import lahanRouter from "./modules/lahan/lahan.routes.js";
+import devicesRouter from "./modules/devices/devices.routes.js";
+import readingsRouter from "./modules/readings/readings.routes.js";
 import { healthHandler } from "./routes/health.js";
 
 export const app = express();
@@ -30,6 +33,9 @@ app.get("/api/v1/healthz", healthHandler);
 app.use("/api/v1/auth", csrfProtection, authRouter);
 app.use("/api/v1/me", csrfProtection, profileRouter);
 app.use("/api/v1/users", csrfProtection, usersRouter);
+app.use("/api/v1/lahan", csrfProtection, lahanRouter);
+app.use("/api/v1/devices", csrfProtection, devicesRouter);
+app.use("/api/v1/readings", csrfProtection, readingsRouter);
 
 app.use(notFound);
 app.use(errorHandler);
