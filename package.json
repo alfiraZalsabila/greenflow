@@ -1,0 +1,24 @@
+{
+  "name": "greenflow",
+  "version": "0.1.0",
+  "private": true,
+  "description": "GREENFLOW — panel & dashboard irigasi otomatis tanaman sawi",
+  "workspaces": [
+    "frontend",
+    "backend",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run build -w @greenflow/shared && concurrently -n api,web -c green,cyan \"npm run dev -w @greenflow/backend\" \"npm run dev -w @greenflow/frontend\"",
+    "build": "npm run build -w @greenflow/shared && npm run build -w @greenflow/backend && npm run build -w @greenflow/frontend",
+    "lint": "npm run lint -w @greenflow/shared && npm run lint -w @greenflow/backend && npm run lint -w @greenflow/frontend",
+    "test": "npm run test -w @greenflow/backend"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.6",
+    "oxlint": "^1.90.0"
+  }
+}
