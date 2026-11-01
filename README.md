@@ -38,4 +38,9 @@ backend/            # Express API
 packages/shared/    # konstanta, kode pesan, skema zod bersama
 ```
 
-Dokumen produk: `context/PRD.md`, `context/architecture.md`.
+Dokumen produk dan rancangan:
+
+- `context/PRD.md` — kebutuhan produk dan keputusan tim
+- `context/architecture.md` — arsitektur, ADR, kontrak API
+- `context/schema.md` — struktur Firestore, indeks, retensi, kontrak data
+- `context/design.md` — sistem visual, komponen, spesifikasi halaman
