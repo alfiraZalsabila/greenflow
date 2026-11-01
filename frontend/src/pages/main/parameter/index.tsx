@@ -221,7 +221,7 @@ export default function ParameterPage() {
                       </DialogDescription>
                     </DialogHeader>
 
-                    <form onSubmit={form.handleSubmit(onSubmit as any)} className="space-y-4">
+                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                       <Field>
                         <FieldLabel htmlFor="keringSec">Durasi Kering (detik)</FieldLabel>
                         <input

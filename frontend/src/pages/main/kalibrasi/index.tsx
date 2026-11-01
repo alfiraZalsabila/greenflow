@@ -28,13 +28,6 @@ import {
   FieldError,
 } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 
 const kalibrasiSchema = z.object({
   adcKering: z.number().min(0, "Harus bilangan positif"),
@@ -185,23 +178,33 @@ export default function KalibrasiPage() {
               <p className="text-gray-600 dark:text-gray-400">Tidak ada sensor untuk lahan ini</p>
             ) : (
               <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableCell isHeader>Nama Sensor</TableCell>
-                      <TableCell isHeader>ADC Kering</TableCell>
-                      <TableCell isHeader>ADC Basah</TableCell>
-                      <TableCell isHeader>Terakhir Diubah</TableCell>
-                      <TableCell isHeader>Aksi</TableCell>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
+                <table className="min-w-full">
+                  <thead>
+                    <tr className="border-y border-gray-100 bg-gray-50 dark:border-gray-800 dark:bg-white/3">
+                      {["Nama Sensor", "ADC Kering", "ADC Basah", "Terakhir Diubah", "Aksi"].map((label) => (
+                        <th
+                          key={label}
+                          className="px-5 py-3 text-start text-xs font-medium whitespace-nowrap text-gray-500 dark:text-gray-400"
+                        >
+                          {label}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
                     {sensors.map((sensor) => {
                       const isSelected = selectedDeviceId === sensor.id;
                       return (
-                        <TableRow key={sensor.id} className={isSelected ? "bg-blue-50 dark:bg-blue-900/20" : ""}>
-                          <TableCell className="font-medium">{sensor.nama}</TableCell>
-                          <TableCell>
+                        <tr
+                          key={sensor.id}
+                          className={`hover:bg-gray-50/60 dark:hover:bg-white/2 ${
+                            isSelected ? "bg-blue-50/50 dark:bg-blue-900/20" : ""
+                          }`}
+                        >
+                          <td className="px-5 py-4 text-sm font-medium text-gray-800 dark:text-white/90 whitespace-nowrap">
+                            {sensor.nama}
+                          </td>
+                          <td className="px-5 py-4 text-sm text-gray-600 dark:text-gray-300 whitespace-nowrap">
                             {kaliLoading && isSelected ? (
                               <Spinner className="h-4 w-4" />
                             ) : kalibrasi && isSelected ? (
@@ -209,8 +212,8 @@ export default function KalibrasiPage() {
                             ) : (
                               "-"
                             )}
-                          </TableCell>
-                          <TableCell>
+                          </td>
+                          <td className="px-5 py-4 text-sm text-gray-600 dark:text-gray-300 whitespace-nowrap">
                             {kaliLoading && isSelected ? (
                               <Spinner className="h-4 w-4" />
                             ) : kalibrasi && isSelected ? (
@@ -218,8 +221,8 @@ export default function KalibrasiPage() {
                             ) : (
                               "-"
                             )}
-                          </TableCell>
-                          <TableCell className="text-sm">
+                          </td>
+                          <td className="px-5 py-4 text-sm text-gray-600 dark:text-gray-300 whitespace-nowrap">
                             {kaliLoading && isSelected ? (
                               <Spinner className="h-4 w-4" />
                             ) : kalibrasi && isSelected ? (
@@ -227,23 +230,21 @@ export default function KalibrasiPage() {
                             ) : (
                               "-"
                             )}
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex gap-2">
-                              <Button
-                                size="sm"
-                                variant={isSelected ? "default" : "ghost"}
-                                onClick={() => setSelectedDeviceId(sensor.id)}
-                              >
-                                Lihat
-                              </Button>
-                            </div>
-                          </TableCell>
-                        </TableRow>
+                          </td>
+                          <td className="px-5 py-4 text-sm whitespace-nowrap">
+                            <Button
+                              size="sm"
+                              variant={isSelected ? "default" : "ghost"}
+                              onClick={() => setSelectedDeviceId(sensor.id)}
+                            >
+                              Lihat
+                            </Button>
+                          </td>
+                        </tr>
                       );
                     })}
-                  </TableBody>
-                </Table>
+                  </tbody>
+                </table>
               </div>
             )}
           </Card>

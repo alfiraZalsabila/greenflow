@@ -5,13 +5,6 @@ import { PageBreadcrumb } from "@/components/shared/page-breadcrumb";
 import { api } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
   Select,
   SelectContent,
   SelectItem,
@@ -87,7 +80,7 @@ export default function RiwayatPenyiramanPage() {
       );
       
       // Apply client-side sorting
-      let sorted = result.waterings || [];
+      const sorted = [...(result.waterings || [])];
       if (sortBy === "efficiency") {
         sorted.sort((a, b) => {
           const effA = calculateEfficiency(a.moistureBeforePct, a.moistureAfterPct);
@@ -136,33 +129,24 @@ export default function RiwayatPenyiramanPage() {
     switch (status) {
       case "selesai":
         return (
-          <div className="inline-flex items-center gap-1">
-            <span className="text-lg">✓</span>
-            <Badge className="bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100">
-              Selesai
-            </Badge>
-          </div>
+          <Badge color="success" size="sm">
+            Selesai
+          </Badge>
         );
       case "sedang_berjalan":
         return (
-          <div className="inline-flex items-center gap-1">
-            <span className="animate-spin text-lg">⟳</span>
-            <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100">
-              Berjalan
-            </Badge>
-          </div>
+          <Badge color="primary" size="sm">
+            Berjalan
+          </Badge>
         );
       case "gagal":
         return (
-          <div className="inline-flex items-center gap-1">
-            <span className="text-lg">✕</span>
-            <Badge className="bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-100">
-              Gagal
-            </Badge>
-          </div>
+          <Badge color="error" size="sm">
+            Gagal
+          </Badge>
         );
       default:
-        return <Badge>{status}</Badge>;
+        return <Badge size="sm">{status}</Badge>;
     }
   };
 
@@ -170,24 +154,18 @@ export default function RiwayatPenyiramanPage() {
     switch (pemicu) {
       case "otomatis":
         return (
-          <div className="inline-flex items-center gap-1">
-            <span className="text-lg">🤖</span>
-            <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100">
-              Otomatis
-            </Badge>
-          </div>
+          <Badge color="primary" size="sm">
+            🤖 Otomatis
+          </Badge>
         );
       case "manual":
         return (
-          <div className="inline-flex items-center gap-1">
-            <span className="text-lg">👤</span>
-            <Badge className="bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-100">
-              Manual
-            </Badge>
-          </div>
+          <Badge color="warning" size="sm">
+            👤 Manual
+          </Badge>
         );
       default:
-        return <Badge>{pemicu}</Badge>;
+        return <Badge size="sm">{pemicu}</Badge>;
     }
   };
 
@@ -263,8 +241,8 @@ export default function RiwayatPenyiramanPage() {
               <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
                 Tipe Penyiraman
               </label>
-              <Select value={typeFilter} onValueChange={(value: any) => {
-                setTypeFilter(value);
+              <Select value={typeFilter} onValueChange={(value) => {
+                if (value) setTypeFilter(value as "all" | "otomatis" | "manual");
                 setPage(1);
               }}>
                 <SelectTrigger className="w-full">
@@ -282,7 +260,9 @@ export default function RiwayatPenyiramanPage() {
               <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
                 Urutkan
               </label>
-              <Select value={sortBy} onValueChange={(value: any) => setSortBy(value)}>
+              <Select value={sortBy} onValueChange={(value) => {
+                if (value) setSortBy(value as "date" | "efficiency");
+              }}>
                 <SelectTrigger className="w-full">
                   <SelectValue />
                 </SelectTrigger>
@@ -352,76 +332,74 @@ export default function RiwayatPenyiramanPage() {
 
               {/* Table */}
               <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableCell isHeader className="text-sm">
-                        📅 Tanggal & Waktu
-                      </TableCell>
-                      <TableCell isHeader className="text-sm">
-                        🔄 Tipe
-                      </TableCell>
-                      <TableCell isHeader className="text-sm text-right">
-                        ⏱️ Durasi
-                      </TableCell>
-                      <TableCell isHeader className="text-sm text-right">
-                        💧 Awal
-                      </TableCell>
-                      <TableCell isHeader className="text-sm text-right">
-                        💧 Akhir
-                      </TableCell>
-                      <TableCell isHeader className="text-sm text-right">
-                        ⚡ Efisiensi
-                      </TableCell>
-                      <TableCell isHeader className="text-sm">
-                        ✓ Status
-                      </TableCell>
-                      <TableCell isHeader className="text-sm">
-                        👤 Diminta Oleh
-                      </TableCell>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
+                <table className="min-w-full">
+                  <thead>
+                    <tr className="border-y border-gray-100 bg-gray-50 dark:border-gray-800 dark:bg-white/3">
+                      {[
+                        "Tanggal & Waktu",
+                        "Tipe",
+                        "Durasi",
+                        "Awal",
+                        "Akhir",
+                        "Efisiensi",
+                        "Status",
+                        "Diminta Oleh",
+                      ].map((label, i) => (
+                        <th
+                          key={label}
+                          className={`px-5 py-3 text-start text-xs font-medium whitespace-nowrap text-gray-500 dark:text-gray-400 ${
+                            i >= 2 && i <= 5 ? "text-right" : ""
+                          }`}
+                        >
+                          {label}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
                     {waterings.map((watering) => {
                       const efficiency = calculateEfficiency(
                         watering.moistureBeforePct,
                         watering.moistureAfterPct
                       );
                       return (
-                        <TableRow key={watering.id}>
-                          <TableCell className="font-medium text-sm">
+                        <tr
+                          key={watering.id}
+                          className="hover:bg-gray-50/60 dark:hover:bg-white/2"
+                        >
+                          <td className="px-5 py-4 text-sm font-medium text-gray-800 dark:text-white/90 whitespace-nowrap">
                             {formatDateTime(watering.startedAt)}
-                          </TableCell>
-                          <TableCell className="text-sm">
+                          </td>
+                          <td className="px-5 py-4 text-sm whitespace-nowrap">
                             {getTriggerBadge(watering.pemicu)}
-                          </TableCell>
-                          <TableCell className="text-right text-sm font-medium">
+                          </td>
+                          <td className="px-5 py-4 text-right text-sm font-medium text-gray-800 dark:text-white/95 whitespace-nowrap">
                             {formatDuration(watering.durationSec)}
-                          </TableCell>
-                          <TableCell className="text-right text-sm">
-                            <span className="text-blue-600 dark:text-blue-400">
+                          </td>
+                          <td className="px-5 py-4 text-right text-sm whitespace-nowrap">
+                            <span className="text-blue-600 dark:text-blue-400 font-medium">
                               {watering.moistureBeforePct}%
                             </span>
-                          </TableCell>
-                          <TableCell className="text-right text-sm">
-                            <span className="text-green-600 dark:text-green-400">
+                          </td>
+                          <td className="px-5 py-4 text-right text-sm whitespace-nowrap">
+                            <span className="text-green-600 dark:text-green-400 font-medium">
                               {watering.moistureAfterPct}%
                             </span>
-                          </TableCell>
-                          <TableCell className={`text-right text-sm font-semibold ${getEfficiencyColor(efficiency)}`}>
+                          </td>
+                          <td className={`px-5 py-4 text-right text-sm font-semibold whitespace-nowrap ${getEfficiencyColor(efficiency)}`}>
                             {Math.round(efficiency)}%
-                          </TableCell>
-                          <TableCell className="text-sm">
+                          </td>
+                          <td className="px-5 py-4 text-sm whitespace-nowrap">
                             {getStatusBadge(watering.status)}
-                          </TableCell>
-                          <TableCell className="text-sm text-gray-600 dark:text-gray-400">
+                          </td>
+                          <td className="px-5 py-4 text-sm text-gray-600 dark:text-gray-300 whitespace-nowrap">
                             {watering.namaDimintaOleh || "-"}
-                          </TableCell>
-                        </TableRow>
+                          </td>
+                        </tr>
                       );
                     })}
-                  </TableBody>
-                </Table>
+                  </tbody>
+                </table>
               </div>
 
               {/* Pagination */}
