@@ -81,30 +81,81 @@ function nowUtc(): Timestamp {
 async function seedDemo() {
   console.log("📊 Seed data demo GREENFLOW dimulai...\n");
 
-  // 1. Ambil user admin & pengguna yang sudah ada
-  console.log("1️⃣  Mengambil pengguna yang ada...");
+  // 1. Ambil atau buat user admin & pengguna
+  console.log("1️⃣  Memastikan pengguna ada...");
   const usersSnap = await db.collection("users").get();
   const users = usersSnap.docs.map((d) => ({
     uid: d.id,
     ...d.data(),
-  })) as { uid: string; nama: string; peran: string }[];
+  })) as { uid: string; nama: string; email: string; peran: string }[];
 
   const admin = users.find((u) => u.peran === "admin");
-  const pengguna = users.find((u) => u.peran === "pengguna");
 
   if (!admin) {
     console.error("❌ Tidak ada admin. Jalankan seed:admin terlebih dahulu.");
     process.exit(1);
   }
 
-  console.log(`   ✓ Admin: ${admin.nama} (${admin.uid})`);
-  if (pengguna) {
-    console.log(`   ✓ Pengguna: ${pengguna.nama} (${pengguna.uid})`);
+  console.log(`   ✓ Admin: ${admin.nama} (${admin.email})`);
+
+  // Cek atau buat user pengguna (budi@example.com)
+  let pengguna = users.find((u) => u.peran === "pengguna");
+  const budiEmail = "budi@example.com";
+  const budiPassword = "baru12345";
+
+  if (!pengguna || pengguna.email !== budiEmail) {
+    console.log("   → Membuat akun pengguna demo...");
+    try {
+      // Cek apakah user sudah ada di Firebase Auth
+      let budiUser;
+      try {
+        budiUser = await auth.getUserByEmail(budiEmail);
+        console.log(`   ✓ User Firebase Auth ada: ${budiEmail}`);
+      } catch (err: any) {
+        if (err.code === "auth/user-not-found") {
+          // Buat user baru di Firebase Auth
+          budiUser = await auth.createUser({
+            email: budiEmail,
+            password: budiPassword,
+            displayName: "Budi Santoso",
+          });
+          console.log(`   ✓ User Firebase Auth dibuat: ${budiEmail}`);
+        } else {
+          throw err;
+        }
+      }
+
+      // Buat/update dokumen pengguna di Firestore
+      await db.collection("users").doc(budiUser.uid).set({
+        uid: budiUser.uid,
+        nama: "Budi Santoso",
+        email: budiEmail,
+        peran: "pengguna",
+        status: "aktif",
+        dibuatPada: nowUtc(),
+        diperbaruiPada: nowUtc(),
+        terakhirMasukPada: null,
+        dinonaktifkanPada: null,
+        dinonaktifkanOleh: null,
+        versiSkema: 1,
+      });
+      console.log(`   ✓ Pengguna Firestore dibuat: ${budiEmail}`);
+
+      pengguna = {
+        uid: budiUser.uid,
+        nama: "Budi Santoso",
+        email: budiEmail,
+        peran: "pengguna",
+      };
+    } catch (err: any) {
+      console.error(`   ❌ Gagal membuat pengguna: ${err.message}`);
+      process.exit(1);
+    }
   } else {
-    console.log("   ⚠ Tidak ada pengguna, gunakan admin untuk semua");
+    console.log(`   ✓ Pengguna: ${pengguna.nama} (${pengguna.email})`);
   }
 
-  const demoUid = pengguna?.uid || admin.uid;
+  const demoUid = pengguna.uid;
 
   // 2. Buat lahan
   console.log("\n2️⃣  Membuat lahan demo...");

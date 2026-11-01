@@ -22,8 +22,8 @@ const envSchema = z
     FIREBASE_USE_EMULATOR: booleanFromEnv.optional(),
     FIREBASE_AUTH_EMULATOR_HOST: z.string().min(1).optional(),
     FIRESTORE_EMULATOR_HOST: z.string().min(1).optional(),
-    GOOGLE_APPLICATION_CREDENTIALS: z.string().min(1).optional(),
-    FIREBASE_SERVICE_ACCOUNT_JSON: z.string().min(1).optional(),
+    GOOGLE_APPLICATION_CREDENTIALS: z.string().optional(),
+    FIREBASE_SERVICE_ACCOUNT_JSON: z.string().optional(),
     ADMIN_SEED_EMAIL: z.string().min(1).optional(),
     ADMIN_SEED_PASSWORD: z.string().min(8).optional(),
   })
