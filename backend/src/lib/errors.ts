@@ -62,8 +62,16 @@ export class AppError extends Error {
     return new AppError(ERROR_CODES.NOT_FOUND, { message });
   }
 
-  static conflict(): AppError {
-    return new AppError(ERROR_CODES.E08);
+  static conflict(message?: string): AppError {
+    return new AppError(ERROR_CODES.E08, { message });
+  }
+
+  static rateLimited(message?: string): AppError {
+    return new AppError(ERROR_CODES.RATE_LIMITED, { message });
+  }
+
+  static serviceUnavailable(message?: string): AppError {
+    return new AppError(ERROR_CODES.E06, { message });
   }
 
   static internal(cause?: unknown): AppError {

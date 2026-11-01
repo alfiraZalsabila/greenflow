@@ -1,3 +1,7 @@
+import { ROLE_LABELS } from "@greenflow/shared";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router";
+
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -5,6 +9,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown";
+import { useAuth } from "@/contexts";
 import { useTranslations } from "@/i18n";
 import {
   ChevronDownIcon,
@@ -13,26 +18,37 @@ import {
   LogOutIcon,
   UserCircleIcon,
 } from "@/icons";
-import { cn } from "@/utils";
-import { useState } from "react";
-import { Link } from "react-router";
+import { cn, getInitials } from "@/utils";
 
 export default function UserDropdown() {
   const t = useTranslations("userDropdown");
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  const handleLogout = async () => {
+    if (isLoggingOut) return;
+    setIsLoggingOut(true);
+
+    try {
+      await logout();
+      void navigate("/signin", { replace: true });
+    } finally {
+      setIsLoggingOut(false);
+    }
+  };
 
   return (
     <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
       <DropdownMenuTrigger className="dropdown-toggle flex items-center text-gray-700 dark:text-gray-400">
-        <span className="me-3 h-11 w-11 overflow-hidden rounded-lg bg-brand-50">
-          <img
-            src="/images/user/owner.png"
-            alt="Foto pengguna"
-            className="size-11"
-          />
+        <span className="me-3 flex size-11 items-center justify-center overflow-hidden rounded-lg bg-brand-50 text-sm font-semibold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
+          {user ? getInitials(user.nama) : <UserCircleIcon className="size-6" />}
         </span>
 
-        <span className="me-1 block text-sm font-medium">Pengguna</span>
+        <span className="me-1 hidden max-w-40 truncate text-sm font-medium sm:block">
+          {user?.nama ?? "Pengguna"}
+        </span>
 
         <ChevronDownIcon
           className={cn(
@@ -44,12 +60,17 @@ export default function UserDropdown() {
 
       <DropdownMenuContent align="end" sideOffset={12} className="w-65 p-3">
         <div className="px-3 py-2">
-          <span className="block text-sm font-medium text-gray-700 dark:text-gray-400">
-            Pengguna GREENFLOW
+          <span className="block truncate text-sm font-medium text-gray-700 dark:text-gray-300">
+            {user?.nama ?? "Pengguna GREENFLOW"}
           </span>
-          <span className="mt-0.5 block text-xs text-gray-500 dark:text-gray-400">
-            Sesi akan terhubung pada Phase 1
+          <span className="mt-0.5 block truncate text-xs text-gray-500 dark:text-gray-400">
+            {user?.email ?? "—"}
           </span>
+          {user ? (
+            <span className="mt-2 inline-flex rounded-md bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
+              {ROLE_LABELS[user.peran]}
+            </span>
+          ) : null}
         </div>
 
         <DropdownMenuSeparator />
@@ -71,9 +92,13 @@ export default function UserDropdown() {
 
         <DropdownMenuSeparator />
 
-        <DropdownMenuItem variant="destructive" render={<Link to="/signin" />}>
+        <DropdownMenuItem
+          variant="destructive"
+          disabled={isLoggingOut}
+          onClick={() => void handleLogout()}
+        >
           <LogOutIcon />
-          {t("signOut")}
+          {isLoggingOut ? "Sedang keluar..." : t("signOut")}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

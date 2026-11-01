@@ -81,3 +81,14 @@ export type MoistureLabel = (typeof MOISTURE_LABELS)[number];
 
 /** Perangkat dianggap offline setelah 2x interval kirim (PRD bagian 8). */
 export const OFFLINE_MULTIPLIER = 2;
+
+/** Nama cookie sesi (architecture AD-03). */
+export const SESSION_COOKIE_NAME = "__session";
+
+export const USER_STATUSES = ["aktif", "nonaktif"] as const;
+export type UserStatus = (typeof USER_STATUSES)[number];
+
+export const USER_STATUS_LABELS: Record<UserStatus, string> = {
+  aktif: "Aktif",
+  nonaktif: "Nonaktif",
+};

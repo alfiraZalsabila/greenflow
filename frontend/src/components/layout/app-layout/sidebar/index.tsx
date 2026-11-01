@@ -4,6 +4,7 @@ import {
   SidebarFooter,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { useAuth } from "@/contexts";
 import { useState } from "react";
 import { useLocation } from "react-router";
 import { navItems, othersItems, supportItems } from "./data";
@@ -39,9 +40,13 @@ const findMatchingSubmenu = (path: string) => {
 
 export default function AppSidebar() {
   const { open, isMobile, isHovered } = useSidebar();
+  const { isAdmin } = useAuth();
   const { pathname } = useLocation();
 
   const showContent = open || isHovered || isMobile;
+  const visibleSections = isAdmin
+    ? menuSections
+    : menuSections.filter((section) => section.type !== "others");
 
   const [openSubmenu, setOpenSubmenu] = useState<{
     type: MenuType;
@@ -67,7 +72,7 @@ export default function AppSidebar() {
     });
   };
 
-  const activeSections = menuSections.filter(
+  const activeSections = visibleSections.filter(
     (section) => section.items.length > 0,
   );
 

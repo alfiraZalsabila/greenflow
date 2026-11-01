@@ -16,7 +16,9 @@
   "dependencies": {
     "@base-ui/react": "^1.8.0",
     "@fullcalendar/react": "^7.1.1",
+    "@greenflow/shared": "^0.1.0",
     "@hookform/resolvers": "^5.9.1",
+    "@tanstack/react-query": "^5.105.1",
     "@tanstack/react-table": "^9.2.8",
     "apexcharts": "^7.8.0",
     "class-variance-authority": "^0.7.1",
@@ -47,7 +49,7 @@
     "swiper": "^14.3.0",
     "tailwind-merge": "^3.7.0",
     "tailwindcss": "^4.3.3",
-    "zod": "^3.25.76"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@babel/core": "^7.29.7",

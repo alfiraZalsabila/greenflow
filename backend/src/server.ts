@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { app } from "./app.js";
 import { env } from "./config/env.js";
 import { logger } from "./lib/logger.js";
+import { startUserCache } from "./modules/users/user-cache.js";
 
 const server = createServer(app);
 
@@ -11,6 +12,10 @@ server.listen(env.PORT, () => {
     { port: env.PORT, env: env.NODE_ENV },
     "GREENFLOW API berjalan",
   );
+});
+
+startUserCache().catch((error: unknown) => {
+  logger.error({ err: error }, "cache pengguna belum siap; fallback baca langsung");
 });
 
 let shuttingDown = false;

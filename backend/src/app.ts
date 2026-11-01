@@ -1,10 +1,16 @@
+import cookieParser from "cookie-parser";
 import express from "express";
 import helmet from "helmet";
 import { pinoHttp } from "pino-http";
 
 import { logger } from "./lib/logger.js";
+import { csrfProtection } from "./middleware/csrf.js";
 import { errorHandler } from "./middleware/error-handler.js";
 import { notFound } from "./middleware/not-found.js";
+import { requestId } from "./middleware/request-id.js";
+import { authRouter } from "./modules/auth/auth.routes.js";
+import { profileRouter } from "./modules/profile/profile.routes.js";
+import { usersRouter } from "./modules/users/users.routes.js";
 import { healthHandler } from "./routes/health.js";
 
 export const app = express();
@@ -12,12 +18,18 @@ export const app = express();
 app.disable("x-powered-by");
 app.set("trust proxy", 1);
 
+app.use(requestId);
 app.use(pinoHttp({ logger }));
 app.use(helmet());
 app.use(express.json({ limit: "100kb", type: "application/json" }));
+app.use(cookieParser());
 
 app.get("/healthz", healthHandler);
 app.get("/api/v1/healthz", healthHandler);
+
+app.use("/api/v1/auth", csrfProtection, authRouter);
+app.use("/api/v1/me", csrfProtection, profileRouter);
+app.use("/api/v1/users", csrfProtection, usersRouter);
 
 app.use(notFound);
 app.use(errorHandler);

@@ -1,4 +1,4 @@
-import type { Role } from "./constants.js";
+import type { Role, UserStatus } from "./constants.js";
 
 /** Bentuk pengguna yang aman dikirim ke frontend (tanpa data rahasia). */
 export interface AuthUser {
@@ -6,7 +6,8 @@ export interface AuthUser {
   nama: string;
   email: string;
   peran: Role;
-  status: "aktif" | "nonaktif";
+  status: UserStatus;
+  terakhirMasukPada?: string | null;
 }
 
 /** Bentuk galat API yang seragam (architecture.md 7.3). */

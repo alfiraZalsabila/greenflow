@@ -1,3 +1,5 @@
+import { ApiError } from "@/api/client";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -7,15 +9,20 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group";
+import { useAuth } from "@/contexts";
 import { EyeCloseIcon, EyeIcon } from "@/icons";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { Link } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { signInSchema, type SignInFormData } from "./schema";
 
 export default function SignInFormFields() {
   const [showPassword, setShowPassword] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const { login } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
 
   const {
     register,
@@ -30,8 +37,20 @@ export default function SignInFormFields() {
     mode: "onTouched",
   });
 
-  const handleFormSubmit = async (_data: SignInFormData) => {
-    // Phase 1: hubungkan ke POST /api/v1/auth/login.
+  const handleFormSubmit = async (data: SignInFormData) => {
+    setErrorMessage(null);
+
+    try {
+      await login(data);
+      const from = (location.state as { from?: string } | null)?.from;
+      void navigate(from && from !== "/signin" ? from : "/", { replace: true });
+    } catch (error) {
+      setErrorMessage(
+        error instanceof ApiError
+          ? error.message
+          : "Tidak dapat terhubung ke server. Coba lagi.",
+      );
+    }
   };
 
   return (
@@ -40,6 +59,12 @@ export default function SignInFormFields() {
       className="space-y-5"
       noValidate
     >
+      {errorMessage ? (
+        <Alert variant="destructive">
+          <AlertDescription>{errorMessage}</AlertDescription>
+        </Alert>
+      ) : null}
+
       <Field data-invalid={Boolean(errors.email)}>
         <FieldLabel className="mb-1.5 block">
           Email <span className="text-red-500">*</span>
@@ -47,6 +72,7 @@ export default function SignInFormFields() {
         <Input
           {...register("email")}
           type="email"
+          autoComplete="email"
           placeholder="nama@contoh.com"
           aria-invalid={errors.email ? "true" : undefined}
         />
@@ -61,6 +87,7 @@ export default function SignInFormFields() {
           <InputGroupInput
             {...register("password")}
             type={showPassword ? "text" : "password"}
+            autoComplete="current-password"
             placeholder="Masukkan kata sandi"
             aria-invalid={errors.password ? "true" : undefined}
           />

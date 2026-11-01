@@ -1,11 +1,54 @@
-import { PageMeta } from "@/components/shared/page-meta";
-import { Button } from "@/components/ui/button";
-import { Field, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { ChevronLeftIcon } from "@/icons";
+import {
+  forgotPasswordSchema,
+  type ForgotPasswordInput,
+} from "@greenflow/shared";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { Link } from "react-router";
 
+import { ApiError, api } from "@/api/client";
+import { PageMeta } from "@/components/shared/page-meta";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { ChevronLeftIcon } from "@/icons";
+
 export default function ResetPasswordPage() {
+  const [message, setMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<ForgotPasswordInput>({
+    resolver: zodResolver(forgotPasswordSchema),
+    defaultValues: { email: "" },
+    mode: "onTouched",
+  });
+
+  const handleFormSubmit = async (data: ForgotPasswordInput) => {
+    setMessage(null);
+    setErrorMessage(null);
+
+    try {
+      await api.post("/auth/forgot-password", data);
+      setMessage(
+        "Jika email terdaftar, tautan reset kata sandi telah dikirim. Periksa kotak masuk Anda.",
+      );
+      reset();
+    } catch (error) {
+      setErrorMessage(
+        error instanceof ApiError
+          ? error.message
+          : "Tidak dapat terhubung ke server. Coba lagi.",
+      );
+    }
+  };
+
   return (
     <div className="flex w-full flex-1 flex-col lg:w-1/2">
       <PageMeta
@@ -34,16 +77,44 @@ export default function ResetPasswordPage() {
           </p>
         </div>
 
-        <form className="space-y-5" onSubmit={(event) => event.preventDefault()}>
-          <Field>
+        <form
+          className="space-y-5"
+          onSubmit={handleSubmit(handleFormSubmit)}
+          noValidate
+        >
+          {message ? (
+            <Alert variant="success">
+              <AlertDescription>{message}</AlertDescription>
+            </Alert>
+          ) : null}
+
+          {errorMessage ? (
+            <Alert variant="destructive">
+              <AlertDescription>{errorMessage}</AlertDescription>
+            </Alert>
+          ) : null}
+
+          <Field data-invalid={Boolean(errors.email)}>
             <FieldLabel className="mb-1.5 block">
               Email <span className="text-red-500">*</span>
             </FieldLabel>
-            <Input type="email" placeholder="nama@contoh.com" />
+            <Input
+              {...register("email")}
+              type="email"
+              autoComplete="email"
+              placeholder="nama@contoh.com"
+              aria-invalid={errors.email ? "true" : undefined}
+            />
+            <FieldError errors={[errors.email]} />
           </Field>
 
-          <Button className="w-full" size="lg" type="submit">
-            Kirim tautan reset
+          <Button
+            className="w-full"
+            size="lg"
+            type="submit"
+            disabled={isSubmitting}
+          >
+            {isSubmitting ? "Mengirim..." : "Kirim tautan reset"}
           </Button>
         </form>
       </div>

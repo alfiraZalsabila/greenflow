@@ -1,3 +1,5 @@
+import { ApiError } from "@/api/client";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -7,15 +9,20 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group";
+import { useAuth } from "@/contexts";
 import { EyeCloseIcon, EyeIcon } from "@/icons";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
+import { useNavigate } from "react-router";
 import { signUpSchema, type SignUpFormData } from "./schema";
 
 export default function SignUpFormFields() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const { register: registerAccount } = useAuth();
+  const navigate = useNavigate();
 
   const {
     register,
@@ -32,8 +39,23 @@ export default function SignUpFormFields() {
     mode: "onTouched",
   });
 
-  const handleFormSubmit = async (_data: SignUpFormData) => {
-    // Phase 1: hubungkan ke POST /api/v1/auth/register.
+  const handleFormSubmit = async (data: SignUpFormData) => {
+    setErrorMessage(null);
+
+    try {
+      await registerAccount({
+        nama: data.nama,
+        email: data.email,
+        password: data.password,
+      });
+      void navigate("/", { replace: true });
+    } catch (error) {
+      setErrorMessage(
+        error instanceof ApiError
+          ? error.message
+          : "Tidak dapat terhubung ke server. Coba lagi.",
+      );
+    }
   };
 
   return (
@@ -42,6 +64,12 @@ export default function SignUpFormFields() {
       className="space-y-5"
       noValidate
     >
+      {errorMessage ? (
+        <Alert variant="destructive">
+          <AlertDescription>{errorMessage}</AlertDescription>
+        </Alert>
+      ) : null}
+
       <Field data-invalid={Boolean(errors.nama)}>
         <FieldLabel className="mb-1.5 block">
           Nama lengkap <span className="text-red-500">*</span>
@@ -49,6 +77,7 @@ export default function SignUpFormFields() {
         <Input
           {...register("nama")}
           type="text"
+          autoComplete="name"
           placeholder="Masukkan nama lengkap"
           aria-invalid={errors.nama ? "true" : undefined}
         />
@@ -62,6 +91,7 @@ export default function SignUpFormFields() {
         <Input
           {...register("email")}
           type="email"
+          autoComplete="email"
           placeholder="nama@contoh.com"
           aria-invalid={errors.email ? "true" : undefined}
         />
@@ -76,6 +106,7 @@ export default function SignUpFormFields() {
           <InputGroupInput
             {...register("password")}
             type={showPassword ? "text" : "password"}
+            autoComplete="new-password"
             placeholder="Minimal 8 karakter"
             aria-invalid={errors.password ? "true" : undefined}
           />
@@ -107,6 +138,7 @@ export default function SignUpFormFields() {
           <InputGroupInput
             {...register("confirmPassword")}
             type={showConfirmPassword ? "text" : "password"}
+            autoComplete="new-password"
             placeholder="Ulangi kata sandi"
             aria-invalid={errors.confirmPassword ? "true" : undefined}
           />
