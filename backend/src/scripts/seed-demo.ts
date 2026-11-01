@@ -8,7 +8,6 @@
 import { initializeApp, cert } from "firebase-admin/app";
 import {
   getFirestore,
-  FieldValue,
   Timestamp,
 } from "firebase-admin/firestore";
 import { getAuth } from "firebase-admin/auth";
@@ -153,8 +152,6 @@ async function seedDemo() {
   } else {
     console.log(`   ✓ Pengguna: ${pengguna.nama} (${pengguna.email})`);
   }
-
-  const demoUid = pengguna.uid;
 
   // 2. Buat lahan
   console.log("\n2️⃣  Membuat lahan demo...");

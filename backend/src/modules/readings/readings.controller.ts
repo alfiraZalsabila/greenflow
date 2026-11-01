@@ -8,24 +8,20 @@ export class ReadingsController {
    * Ambil readings dengan optional filter perangkatId/lahanId & pagination
    */
   static async getReadings(req: Request, res: Response) {
-    try {
-      const { perangkatId, lahanId, limit = 10, offset = 0 } = req.query;
-      const perangkatIdStr = typeof perangkatId === "string" ? perangkatId : undefined;
-      const lahanIdStr = typeof lahanId === "string" ? lahanId : undefined;
+    const { perangkatId, lahanId, limit = 10, offset = 0 } = req.query;
+    const perangkatIdStr = typeof perangkatId === "string" ? perangkatId : undefined;
+    const lahanIdStr = typeof lahanId === "string" ? lahanId : undefined;
 
-      const readings = await ReadingsService.getReadings({
-        perangkatId: perangkatIdStr,
-        lahanId: lahanIdStr,
-        limit: Math.min(Number(limit) || 10, 100), // max 100
-        offset: Number(offset) || 0,
-      });
+    const readings = await ReadingsService.getReadings({
+      perangkatId: perangkatIdStr,
+      lahanId: lahanIdStr,
+      limit: Math.min(Number(limit) || 10, 100), // max 100
+      offset: Number(offset) || 0,
+    });
 
-      res.json({
-        readings,
-      });
-    } catch (err) {
-      throw err;
-    }
+    res.json({
+      readings,
+    });
   }
 
   /**
@@ -33,19 +29,15 @@ export class ReadingsController {
    * Ambil reading terbaru per perangkat
    */
   static async getLatestByDevice(req: Request, res: Response) {
-    try {
-      const { perangkatId } = req.params;
-      const perangkatIdStr = typeof perangkatId === "string" ? perangkatId : "";
-      const reading = await ReadingsService.getLatestReading(perangkatIdStr);
+    const { perangkatId } = req.params;
+    const perangkatIdStr = typeof perangkatId === "string" ? perangkatId : "";
+    const reading = await ReadingsService.getLatestReading(perangkatIdStr);
 
-      if (!reading) {
-        throw AppError.notFound("Belum ada data pembacaan untuk perangkat ini");
-      }
-
-      res.json(reading);
-    } catch (err) {
-      throw err;
+    if (!reading) {
+      throw AppError.notFound("Belum ada data pembacaan untuk perangkat ini");
     }
+
+    res.json(reading);
   }
 
   /**
@@ -53,16 +45,12 @@ export class ReadingsController {
    * Ambil readings terbaru per lahan
    */
   static async getLatestByLahan(req: Request, res: Response) {
-    try {
-      const { lahanId } = req.params;
-      const lahanIdStr = typeof lahanId === "string" ? lahanId : "";
-      const readings = await ReadingsService.getLatestReadingsByLahan(lahanIdStr);
+    const { lahanId } = req.params;
+    const lahanIdStr = typeof lahanId === "string" ? lahanId : "";
+    const readings = await ReadingsService.getLatestReadingsByLahan(lahanIdStr);
 
-      res.json({
-        readings,
-      });
-    } catch (err) {
-      throw err;
-    }
+    res.json({
+      readings,
+    });
   }
 }

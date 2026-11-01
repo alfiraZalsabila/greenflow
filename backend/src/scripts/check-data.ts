@@ -14,7 +14,7 @@ process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
 
 const app = initializeApp({ projectId: "demo-greenflow" });
 const db = getFirestore(app);
-const auth = getAuth(app);
+getAuth(app); // Initialize auth emulator
 
 async function checkData() {
   console.log("📊 Checking Firestore data...\n");
