@@ -42,6 +42,21 @@ export interface Reading {
   readAt: string;
 }
 
+export interface Watering {
+  id: string;
+  lahanId: string;
+  perangkatId: string;
+  pemicu: "otomatis" | "manual";
+  dimintaOleh?: string;
+  namaDimintaOleh?: string;
+  startedAt: string;
+  endedAt: string;
+  durationSec: number;
+  moistureBeforePct: number;
+  moistureAfterPct: number;
+  status: "selesai" | "sedang_berjalan" | "gagal";
+}
+
 /**
  * Fetch semua lahan
  */
@@ -79,9 +94,9 @@ export function useLatestReadings(perangkatId?: string) {
   return useQuery({
     queryKey: ["readings", perangkatId],
     queryFn: async () => {
-      const params = perangkatId ? `?perangkatId=${perangkatId}&limit=1` : "?limit=1";
-      const res = await api.get<{ readings: Reading[] }>(`/readings${params}`);
-      return res.readings?.[0] || null;
+      if (!perangkatId) return null;
+      const res = await api.get<Reading>(`/readings/latest/${perangkatId}`);
+      return res || null;
     },
     enabled: !!perangkatId,
     staleTime: 1000 * 30, // 30 detik untuk data real-time

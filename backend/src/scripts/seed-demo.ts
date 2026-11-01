@@ -153,276 +153,450 @@ async function seedDemo() {
     console.log(`   ✓ Pengguna: ${pengguna.nama} (${pengguna.email})`);
   }
 
-  // 2. Buat lahan
+  // 2. Buat lahan (multiple)
   console.log("\n2️⃣  Membuat lahan demo...");
-  const lahanRef = db.collection("lahan").doc("lh-demo-01");
-  await lahanRef.set({
-    nama: "Lahan Sawi Demo",
-    lokasi: "Parepare, Sulawesi Selatan",
-    luasM2: 100,
-    status: "aktif",
-    parameter: {
+  
+  const lahans = [
+    {
+      id: "lh-demo-01",
+      nama: "Lahan Sawi A",
+      lokasi: "Parepare, Sulawesi Selatan",
+      luasM2: 100,
       ambangKering: 30,
-      titikTengah: 45,
       ambangCukup: 60,
-      maxDurationSec: 20,
-      intervalSec: 300,
-      fuzzy: {
-        keringSec: 20,
-        lembapSec: 5,
-        basahSec: 0,
-      },
-      diperbaruiPada: nowUtc(),
     },
-    dibuatPada: nowUtc(),
-    diperbaruiPada: nowUtc(),
-    dibuatOleh: admin.uid,
-    diperbaruiOleh: admin.uid,
-  });
-  console.log("   ✓ Lahan: lh-demo-01");
+    {
+      id: "lh-demo-02",
+      nama: "Lahan Selada B",
+      lokasi: "Makassar, Sulawesi Selatan",
+      luasM2: 150,
+      ambangKering: 35,
+      ambangCukup: 65,
+    },
+    {
+      id: "lh-demo-03",
+      nama: "Lahan Cabai C",
+      lokasi: "Gowa, Sulawesi Selatan",
+      luasM2: 80,
+      ambangKering: 25,
+      ambangCukup: 55,
+    },
+  ];
 
-  // 3. Buat perangkat (pengendali + sensor)
+  for (const lahan of lahans) {
+    await db.collection("lahan").doc(lahan.id).set({
+      nama: lahan.nama,
+      lokasi: lahan.lokasi,
+      luasM2: lahan.luasM2,
+      status: "aktif",
+      parameter: {
+        ambangKering: lahan.ambangKering,
+        titikTengah: Math.round((lahan.ambangKering + lahan.ambangCukup) / 2),
+        ambangCukup: lahan.ambangCukup,
+        maxDurationSec: 20,
+        intervalSec: 300,
+        fuzzy: {
+          keringSec: 20,
+          lembapSec: 5,
+          basahSec: 0,
+        },
+        diperbaruiPada: nowUtc(),
+      },
+      dibuatPada: nowUtc(),
+      diperbaruiPada: nowUtc(),
+      dibuatOleh: admin.uid,
+      diperbaruiOleh: admin.uid,
+    });
+    console.log(`   ✓ Lahan: ${lahan.id}`);
+  }
+
+  // 3. Buat perangkat untuk setiap lahan
   console.log("\n3️⃣  Membuat perangkat...");
 
-  const pengendaliKode = "gf-01";
-  const token = generateToken(pengendaliKode);
-  const tokenHash = hashToken(token);
-  const tokenHint = token.slice(-4);
-
-  // Pengendali
-  await db.collection("devices").doc(pengendaliKode).set({
-    kodePerangkat: pengendaliKode,
-    nama: "ESP32 Lahan Demo",
-    tipe: "pengendali",
-    indukId: null,
-    lahanId: "lh-demo-01",
-    status: "aktif",
-    mode: "otomatis",
-    tokenHash,
-    tokenHint,
-    tokenDibuatPada: nowUtc(),
-    tokenDiputarPada: null,
-    statusTerakhir: {
-      readAt: Timestamp.fromDate(new Date(Date.now() - 30000)), // 30 detik lalu
-      receivedAt: Timestamp.fromDate(new Date(Date.now() - 25000)),
-      moisturePct: 48,
-      adcRaw: 2048,
-      pumpState: "OFF",
-      sensorFault: false,
-      online: true,
-      lastSeenAt: Timestamp.fromDate(new Date(Date.now() - 25000)),
-      intervalSec: 300,
-      flags: {
-        kering: false,
-        tandonRendah: false,
-        hujan: false,
-        sensorFault: false,
-      },
-      rssi: -68,
-      seq: 1,
+  const deviceConfigs = [
+    {
+      lahanId: "lh-demo-01",
+      perangkat: [
+        {
+          id: "gf-01",
+          nama: "ESP32 Lahan Sawi",
+          tipe: "pengendali" as const,
+          moisture: 48,
+        },
+        {
+          id: "sen-01",
+          nama: "Sensor Kelembapan 1",
+          tipe: "sensor" as const,
+          parentId: "gf-01",
+        },
+        {
+          id: "pmp-01",
+          nama: "Pompa Utama",
+          tipe: "pompa" as const,
+          parentId: "gf-01",
+        },
+      ],
     },
-    versiFirmware: "1.0.0",
-    dibuatPada: nowUtc(),
-    diperbaruiPada: nowUtc(),
-    dibuatOleh: admin.uid,
-  });
-  console.log(`   ✓ Pengendali: ${pengendaliKode} (token: ${token.slice(0, 20)}...)`);
-
-  // Sensor
-  await db.collection("devices").doc("sen-01").set({
-    kodePerangkat: "sen-01",
-    nama: "Sensor Kelembapan 1",
-    tipe: "sensor",
-    indukId: pengendaliKode,
-    lahanId: "lh-demo-01",
-    status: "aktif",
-    kalibrasi: {
-      adcKering: 3500,
-      adcBasah: 1500,
-      diperbaruiPada: nowUtc(),
+    {
+      lahanId: "lh-demo-02",
+      perangkat: [
+        {
+          id: "gf-02",
+          nama: "ESP32 Lahan Selada",
+          tipe: "pengendali" as const,
+          moisture: 52,
+        },
+        {
+          id: "sen-02",
+          nama: "Sensor Kelembapan 2",
+          tipe: "sensor" as const,
+          parentId: "gf-02",
+        },
+        {
+          id: "pmp-02",
+          nama: "Pompa Cadangan",
+          tipe: "pompa" as const,
+          parentId: "gf-02",
+        },
+      ],
     },
-    dibuatPada: nowUtc(),
-    diperbaruiPada: nowUtc(),
-    dibuatOleh: admin.uid,
-  });
-  console.log("   ✓ Sensor: sen-01");
+    {
+      lahanId: "lh-demo-03",
+      perangkat: [
+        {
+          id: "gf-03",
+          nama: "ESP32 Lahan Cabai",
+          tipe: "pengendali" as const,
+          moisture: 35,
+        },
+        {
+          id: "sen-03",
+          nama: "Sensor Kelembapan 3",
+          tipe: "sensor" as const,
+          parentId: "gf-03",
+        },
+        {
+          id: "pmp-03",
+          nama: "Pompa Cadangan 2",
+          tipe: "pompa" as const,
+          parentId: "gf-03",
+        },
+      ],
+    },
+  ];
 
-  // Pompa
-  await db.collection("devices").doc("pmp-01").set({
-    kodePerangkat: "pmp-01",
-    nama: "Pompa Utama",
-    tipe: "pompa",
-    indukId: pengendaliKode,
-    lahanId: "lh-demo-01",
-    status: "aktif",
-    dibuatPada: nowUtc(),
-    diperbaruiPada: nowUtc(),
-    dibuatOleh: admin.uid,
-  });
-  console.log("   ✓ Pompa: pmp-01");
+  let token = "";
+  for (const config of deviceConfigs) {
+    for (const dev of config.perangkat) {
+      if (dev.tipe === "pengendali") {
+        const tk = generateToken(dev.id);
+        const tkHash = hashToken(tk);
+        const tkHint = tk.slice(-4);
+        token = tk; // simpan token untuk lahan pertama
 
-  // 4. Buat readings (telemetri)
+        await db.collection("devices").doc(dev.id).set({
+          kodePerangkat: dev.id,
+          nama: dev.nama,
+          tipe: dev.tipe,
+          indukId: null,
+          lahanId: config.lahanId,
+          status: "aktif",
+          mode: "otomatis",
+          tokenHash: tkHash,
+          tokenHint: tkHint,
+          tokenDibuatPada: nowUtc(),
+          tokenDiputarPada: null,
+          statusTerakhir: {
+            readAt: Timestamp.fromDate(
+              new Date(Date.now() - Math.random() * 60000)
+            ),
+            receivedAt: Timestamp.fromDate(
+              new Date(Date.now() - Math.random() * 30000)
+            ),
+            moisturePct: dev.moisture || 50,
+            adcRaw: Math.round((dev.moisture || 50) * 40.96),
+            pumpState: (dev.moisture || 50) < 35 ? "ON" : "OFF",
+            sensorFault: false,
+            online: Math.random() > 0.2, // 80% online
+            lastSeenAt: Timestamp.fromDate(
+              new Date(Date.now() - Math.random() * 30000)
+            ),
+            intervalSec: 300,
+            flags: {
+              kering: (dev.moisture || 50) < 30,
+              tandonRendah: false,
+              hujan: false,
+              sensorFault: false,
+            },
+            rssi: Math.round(-90 + Math.random() * 30),
+            seq: Math.floor(Math.random() * 100),
+          },
+          versiFirmware: "1.0.0",
+          dibuatPada: nowUtc(),
+          diperbaruiPada: nowUtc(),
+          dibuatOleh: admin.uid,
+        });
+        console.log(
+          `   ✓ Pengendali: ${dev.id} (token: ${tk.slice(0, 20)}...)`
+        );
+      } else if (dev.tipe === "sensor") {
+        await db.collection("devices").doc(dev.id).set({
+          kodePerangkat: dev.id,
+          nama: dev.nama,
+          tipe: dev.tipe,
+          indukId: dev.parentId,
+          lahanId: config.lahanId,
+          status: "aktif",
+          kalibrasi: {
+            adcKering: 3500,
+            adcBasah: 1500,
+            diperbaruiPada: nowUtc(),
+          },
+          dibuatPada: nowUtc(),
+          diperbaruiPada: nowUtc(),
+          dibuatOleh: admin.uid,
+        });
+        console.log(`   ✓ Sensor: ${dev.id}`);
+      } else if (dev.tipe === "pompa") {
+        await db.collection("devices").doc(dev.id).set({
+          kodePerangkat: dev.id,
+          nama: dev.nama,
+          tipe: dev.tipe,
+          indukId: dev.parentId,
+          lahanId: config.lahanId,
+          status: "aktif",
+          dibuatPada: nowUtc(),
+          diperbaruiPada: nowUtc(),
+          dibuatOleh: admin.uid,
+        });
+        console.log(`   ✓ Pompa: ${dev.id}`);
+      }
+    }
+  }
+
+  // 4. Buat readings (telemetri) untuk semua perangkat
   console.log("\n4️⃣  Membuat telemetri (readings)...");
 
   const now = Date.now();
-  const readings = [
+  let totalReadings = 0;
+
+  // Readings untuk setiap pengendali
+  const readingTemplates = [
     {
-      time: now - 30 * 60 * 1000, // 30 menit lalu
+      time: now - 30 * 60 * 1000,
       moisture: 25,
-      pumpState: "ON",
+      pumpState: "ON" as const,
       label: "KERING",
     },
     {
-      time: now - 24 * 60 * 1000, // 24 menit lalu
+      time: now - 24 * 60 * 1000,
       moisture: 32,
-      pumpState: "ON",
+      pumpState: "ON" as const,
       label: "LEMBAP",
     },
     {
-      time: now - 18 * 60 * 1000, // 18 menit lalu
+      time: now - 18 * 60 * 1000,
       moisture: 48,
-      pumpState: "OFF",
+      pumpState: "OFF" as const,
       label: "LEMBAP",
     },
     {
-      time: now - 12 * 60 * 1000, // 12 menit lalu
+      time: now - 12 * 60 * 1000,
       moisture: 55,
-      pumpState: "OFF",
+      pumpState: "OFF" as const,
       label: "LEMBAP",
     },
     {
-      time: now - 6 * 60 * 1000, // 6 menit lalu
+      time: now - 6 * 60 * 1000,
       moisture: 62,
-      pumpState: "OFF",
+      pumpState: "OFF" as const,
       label: "BASAH",
     },
     {
-      time: now - 30 * 1000, // 30 detik lalu
+      time: now - 30 * 1000,
       moisture: 48,
-      pumpState: "OFF",
+      pumpState: "OFF" as const,
       label: "LEMBAP",
     },
   ];
 
-  for (let i = 0; i < readings.length; i++) {
-    const r = readings[i]!;
-    const deviceReadAtTs = Timestamp.fromDate(new Date(r.time));
-    const deviceReadAtStr = deviceReadAtTs.toDate().toISOString();
-    const readingId = `${pengendaliKode}_${deviceReadAtStr.replace(/[^\dT]/g, "")}Z`;
+  for (const config of deviceConfigs) {
+    const pengendaliId = config.perangkat.find(
+      (p) => p.tipe === "pengendali"
+    )?.id;
+    if (!pengendaliId) continue;
 
-    // Hitung fuzzy membership (simplified)
-    const moisture = r.moisture;
-    const amK = 30,
-      amT = 45,
-      amC = 60;
+    for (let i = 0; i < readingTemplates.length; i++) {
+      const r = readingTemplates[i]!;
+      // Variasi moisture untuk setiap lahan
+      const moistureVariation = Math.random() * 10 - 5;
+      const adjustedMoisture = Math.max(0, Math.min(100, r.moisture + moistureVariation));
 
-    let muKering = 0,
-      muLembap = 0,
-      muBasah = 0,
-      rawSec = 0;
+      const deviceReadAtTs = Timestamp.fromDate(new Date(r.time));
+      const deviceReadAtStr = deviceReadAtTs.toDate().toISOString();
+      const readingId = `${pengendaliId}_${deviceReadAtStr.replace(/[^\dT]/g, "")}Z`;
 
-    if (moisture <= amK) {
-      muKering = 1;
-      rawSec = 20;
-    } else if (moisture < amT) {
-      muKering = (amT - moisture) / (amT - amK);
-      muLembap = (moisture - amK) / (amT - amK);
-      rawSec = 20 * muKering + 5 * muLembap;
-    } else if (moisture <= amC) {
-      muLembap = (amC - moisture) / (amC - amT);
-      muBasah = (moisture - amT) / (amC - amT);
-      rawSec = 5 * muLembap;
-    } else {
-      muBasah = 1;
-      rawSec = 0;
+      // Hitung fuzzy membership
+      const amK = 30,
+        amT = 45,
+        amC = 60;
+      let muKering = 0,
+        muLembap = 0,
+        muBasah = 0,
+        rawSec = 0;
+
+      if (adjustedMoisture <= amK) {
+        muKering = 1;
+        rawSec = 20;
+      } else if (adjustedMoisture < amT) {
+        muKering = (amT - adjustedMoisture) / (amT - amK);
+        muLembap = (adjustedMoisture - amK) / (amT - amK);
+        rawSec = 20 * muKering + 5 * muLembap;
+      } else if (adjustedMoisture <= amC) {
+        muLembap = (amC - adjustedMoisture) / (amC - amT);
+        muBasah = (adjustedMoisture - amT) / (amC - amT);
+        rawSec = 5 * muLembap;
+      } else {
+        muBasah = 1;
+        rawSec = 0;
+      }
+
+      const durationSec = Math.round(rawSec);
+
+      await db.collection("readings").doc(readingId).set({
+        perangkatId: pengendaliId,
+        lahanId: config.lahanId,
+        deviceReadAt: deviceReadAtTs,
+        readAt: deviceReadAtTs,
+        receivedAt: Timestamp.fromDate(new Date(r.time + 2000)),
+        seq: i + 1,
+        moisturePct: Math.round(adjustedMoisture * 10) / 10,
+        adcRaw: Math.round(
+          3500 - ((adjustedMoisture / 100) * (3500 - 1500))
+        ),
+        pumpState:
+          adjustedMoisture < amK
+            ? "ON"
+            : adjustedMoisture > amC
+              ? "OFF"
+              : r.pumpState,
+        optional: null,
+        fw: "1.0.0",
+        rssi: -65 - Math.random() * 15,
+        clockSkew: false,
+        sensorFault: false,
+        fuzzy: {
+          muKering: Math.round(muKering * 1000) / 1000,
+          muLembap: Math.round(muLembap * 1000) / 1000,
+          muBasah: Math.round(muBasah * 1000) / 1000,
+          label: r.label,
+          rawSec: Math.round(rawSec * 100) / 100,
+          durationSec,
+        },
+        commandId: null,
+        expireAt: Timestamp.fromDate(
+          new Date(now + 90 * 24 * 60 * 60 * 1000)
+        ),
+      });
+      totalReadings++;
     }
-
-    const durationSec = Math.round(rawSec);
-
-    await db.collection("readings").doc(readingId).set({
-      perangkatId: pengendaliKode,
-      lahanId: "lh-demo-01",
-      deviceReadAt: deviceReadAtTs,
-      readAt: deviceReadAtTs,
-      receivedAt: Timestamp.fromDate(new Date(r.time + 2000)),
-      seq: i + 1,
-      moisturePct: r.moisture,
-      adcRaw: Math.round(3500 - ((r.moisture / 100) * (3500 - 1500))),
-      pumpState: r.pumpState,
-      optional: null,
-      fw: "1.0.0",
-      rssi: -65 - Math.random() * 15,
-      clockSkew: false,
-      sensorFault: false,
-      fuzzy: {
-        muKering: Math.round(muKering * 1000) / 1000,
-        muLembap: Math.round(muLembap * 1000) / 1000,
-        muBasah: Math.round(muBasah * 1000) / 1000,
-        label: r.label,
-        rawSec: Math.round(rawSec * 100) / 100,
-        durationSec,
-      },
-      commandId: null,
-      expireAt: Timestamp.fromDate(new Date(now + 90 * 24 * 60 * 60 * 1000)),
-    });
   }
-  console.log(`   ✓ ${readings.length} telemetri dibuat`);
+  console.log(`   ✓ ${totalReadings} telemetri dibuat`);
 
-  // 5. Buat waterings (riwayat penyiraman)
+  // 5. Buat waterings (riwayat penyiraman) untuk semua lahan
   console.log("\n5️⃣  Membuat riwayat penyiraman...");
 
-  const wateringEvents = [
-    {
-      startTime: now - 30 * 60 * 1000,
-      endTime: now - 30 * 60 * 1000 + 15 * 1000,
-      triggered: "otomatis",
-      moistureBefore: 25,
-      moistureAfter: 32,
-    },
-    {
-      startTime: now - 12 * 60 * 1000,
-      endTime: now - 12 * 60 * 1000 + 8 * 1000,
-      triggered: "otomatis",
-      moistureBefore: 55,
-      moistureAfter: 62,
-    },
-  ];
+  let totalWaterings = 0;
 
-  for (let i = 0; i < wateringEvents.length; i++) {
-    const w = wateringEvents[i]!;
-    const wId = `wtr-${Date.now()}-${i}`;
+  for (const config of deviceConfigs) {
+    const pengendaliId = config.perangkat.find(
+      (p) => p.tipe === "pengendali"
+    )?.id;
+    if (!pengendaliId) continue;
 
-    await db.collection("waterings").doc(wId).set({
-      lahanId: "lh-demo-01",
-      perangkatId: pengendaliKode,
-      commandId: null,
-      pemicu: w.triggered,
-      dimintaOleh: null,
-      namaDimintaOleh: null,
-      startedAt: Timestamp.fromDate(new Date(w.startTime)),
-      endedAt: Timestamp.fromDate(new Date(w.endTime)),
-      durationSec: Math.round((w.endTime - w.startTime) / 1000),
-      moistureBeforePct: w.moistureBefore,
-      moistureAfterPct: w.moistureAfter,
-      status: "selesai",
-      fuzzy: {
-        keringSec: 20,
-        lembapSec: 5,
-        basahSec: 0,
+    // Buat 4-5 watering events per lahan
+    const wateringEvents = [
+      {
+        startTime: now - 4 * 60 * 60 * 1000, // 4 jam lalu
+        duration: 15,
+        triggered: "otomatis" as const,
+        moistureBefore: 28,
+        moistureAfter: 40,
       },
-      dibuatPada: Timestamp.fromDate(new Date(w.endTime)),
-    });
+      {
+        startTime: now - 3 * 60 * 60 * 1000, // 3 jam lalu
+        duration: 12,
+        triggered: "otomatis" as const,
+        moistureBefore: 32,
+        moistureAfter: 45,
+      },
+      {
+        startTime: now - 2 * 60 * 60 * 1000, // 2 jam lalu
+        duration: 18,
+        triggered: "otomatis" as const,
+        moistureBefore: 25,
+        moistureAfter: 38,
+      },
+      {
+        startTime: now - 1 * 60 * 60 * 1000, // 1 jam lalu
+        duration: 10,
+        triggered: "manual" as const,
+        moistureBefore: 45,
+        moistureAfter: 52,
+      },
+      {
+        startTime: now - 30 * 60 * 1000, // 30 menit lalu
+        duration: 20,
+        triggered: "otomatis" as const,
+        moistureBefore: 20,
+        moistureAfter: 35,
+      },
+    ];
+
+    for (let i = 0; i < wateringEvents.length; i++) {
+      const w = wateringEvents[i]!;
+      const wId = `wtr-${pengendaliId}-${Date.now()}-${i}`;
+      const endTime = w.startTime + w.duration * 1000;
+
+      await db.collection("waterings").doc(wId).set({
+        lahanId: config.lahanId,
+        perangkatId: pengendaliId,
+        commandId: null,
+        pemicu: w.triggered,
+        dimintaOleh: w.triggered === "manual" ? admin.uid : null,
+        namaDimintaOleh:
+          w.triggered === "manual" ? admin.nama : null,
+        startedAt: Timestamp.fromDate(new Date(w.startTime)),
+        endedAt: Timestamp.fromDate(new Date(endTime)),
+        durationSec: w.duration,
+        moistureBeforePct: w.moistureBefore,
+        moistureAfterPct: w.moistureAfter,
+        status: "selesai",
+        fuzzy: {
+          keringSec: 20,
+          lembapSec: 5,
+          basahSec: 0,
+        },
+        dibuatPada: Timestamp.fromDate(new Date(endTime)),
+      });
+      totalWaterings++;
+    }
   }
-  console.log(`   ✓ ${wateringEvents.length} riwayat penyiraman dibuat`);
+  console.log(`   ✓ ${totalWaterings} riwayat penyiraman dibuat`);
 
   // 6. Info akses
   console.log("\n✅ Seed data demo selesai!\n");
   console.log("🔐 Data akses:");
-  console.log(`   Lahan ID: lh-demo-01`);
-  console.log(`   Pengendali: ${pengendaliKode}`);
+  console.log(`   Lahan ID: lh-demo-01, lh-demo-02, lh-demo-03`);
+  console.log(`   Pengendali: gf-01, gf-02, gf-03`);
   console.log(`   Token (SIMPAN INI): ${token}`);
   console.log(`\n💻 URL Dashboard: http://localhost:5173`);
   console.log(`   Login dengan: ${pengguna?.email || admin.email}`);
+  console.log(`\n📊 Data yang dibuat:`);
+  console.log(`   • 3 lahan dengan berbagai ukuran`);
+  console.log(`   • 9 perangkat (3 pengendali, 3 sensor, 3 pompa)`);
+  console.log(`   • ${totalReadings} telemetri readings`);
+  console.log(`   • ${totalWaterings} riwayat penyiraman`);
   console.log(`\n📡 Untuk kirim telemetri ESP32:`);
   console.log(`   POST http://localhost:3000/api/v1/telemetry`);
   console.log(`   Header: {"Authorization": "Bearer ${token}"}`);

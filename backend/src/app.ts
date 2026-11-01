@@ -14,6 +14,7 @@ import { usersRouter } from "./modules/users/users.routes.js";
 import lahanRouter from "./modules/lahan/lahan.routes.js";
 import devicesRouter from "./modules/devices/devices.routes.js";
 import readingsRouter from "./modules/readings/readings.routes.js";
+import wateringsRouter from "./modules/waterings/waterings.routes.js";
 import { healthHandler } from "./routes/health.js";
 
 export const app = express();
@@ -36,6 +37,7 @@ app.use("/api/v1/users", csrfProtection, usersRouter);
 app.use("/api/v1/lahan", csrfProtection, lahanRouter);
 app.use("/api/v1/devices", csrfProtection, devicesRouter);
 app.use("/api/v1/readings", csrfProtection, readingsRouter);
+app.use("/api/v1/waterings", csrfProtection, wateringsRouter);
 
 app.use(notFound);
 app.use(errorHandler);
