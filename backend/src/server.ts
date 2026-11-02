@@ -4,6 +4,7 @@ import { app } from "./app.js";
 import { env } from "./config/env.js";
 import { logger } from "./lib/logger.js";
 import { startUserCache } from "./modules/users/user-cache.js";
+import { ensureDefaultUsers } from "./lib/auto-seed.js";
 
 const server = createServer(app);
 
@@ -12,6 +13,9 @@ server.listen(env.PORT, () => {
     { port: env.PORT, env: env.NODE_ENV },
     "GREENFLOW API berjalan",
   );
+  ensureDefaultUsers().catch((error: unknown) => {
+    logger.error({ err: error }, "auto-seed gagal");
+  });
 });
 
 startUserCache().catch((error: unknown) => {
