@@ -36,6 +36,14 @@ npm run dev                # backend :3000 + frontend :5173
 Buka <http://localhost:5173>. Frontend mem-proxy `/api` ke backend sehingga
 cookie sesi `SameSite=Strict` tetap bekerja pada satu origin.
 
+### 🔑 Akun Demo (Otomatis Dibuat saat `npm run dev`)
+- **Administrator (Akses penuh untuk menambah/mengelola Lahan, Perangkat, Kalibrasi, dll.):**
+  - Email: `admin@greenflow.local`
+  - Kata Sandi: `adminrahasia`
+- **Pengguna / Operator (Budi):**
+  - Email: `budi@example.com`
+  - Kata Sandi: `baru12345`
+
 ### Admin pertama
 
 `npm run seed:admin` membaca `ADMIN_SEED_EMAIL` dan `ADMIN_SEED_PASSWORD` dari
