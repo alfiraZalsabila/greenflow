@@ -9,7 +9,7 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "npm run build -w @greenflow/shared && concurrently -n api,web -c green,cyan \"npm run dev -w @greenflow/backend\" \"npm run dev -w @greenflow/frontend\"",
+    "dev": "npm run build -w @greenflow/shared && concurrently -n emu,api,web -c yellow,green,cyan \"firebase emulators:start --project demo-greenflow\" \"npm run dev -w @greenflow/backend\" \"npm run dev -w @greenflow/frontend\"",
     "emulator": "firebase emulators:start --project demo-greenflow",
     "seed:admin": "npm run seed:admin -w @greenflow/backend",
     "seed:demo": "npm run seed:demo -w @greenflow/backend",
