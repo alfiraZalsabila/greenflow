@@ -1,4 +1,4 @@
-import { getFirestore, type Query, type DocumentData } from "firebase-admin/firestore";
+import { getFirestore, Timestamp, type Query, type DocumentData } from "firebase-admin/firestore";
 import { DeviceResponse, DeviceDocument } from "./devices.types.js";
 import { createHash } from "crypto";
 
@@ -80,7 +80,7 @@ export class DevicesService {
   static async createDevice(
     data: Omit<DeviceDocument, "id" | "tokenHash" | "tokenHint" | "dibuatPada" | "diperbaruiPada" | "versiSkema">,
   ): Promise<DeviceResponse> {
-    const now = new Date();
+    const now = Timestamp.now();
     
     // Generate token hash and hint
     const token = `${data.kodePerangkat}.${Date.now()}`;
@@ -92,8 +92,8 @@ export class DevicesService {
       id: data.kodePerangkat,
       tokenHash,
       tokenHint,
-      dibuatPada: { toDate: () => now } as any,
-      diperbaruiPada: { toDate: () => now } as any,
+      dibuatPada: now,
+      diperbaruiPada: now,
       versiSkema: 1,
     };
 
@@ -121,10 +121,10 @@ export class DevicesService {
       throw new Error("Perangkat tidak ditemukan");
     }
 
-    const now = new Date();
+    const now = Timestamp.now();
     const updateData = {
       ...data,
-      diperbaruiPada: { toDate: () => now } as any,
+      diperbaruiPada: now,
     };
 
     await db.collection("devices").doc(deviceId).update(updateData);
@@ -151,10 +151,10 @@ export class DevicesService {
       throw new Error("Perangkat tidak ditemukan");
     }
 
-    const now = new Date();
+    const now = Timestamp.now();
     await db.collection("devices").doc(deviceId).update({
       status: "nonaktif",
-      diperbaruiPada: { toDate: () => now } as any,
+      diperbaruiPada: now,
     });
   }
 }

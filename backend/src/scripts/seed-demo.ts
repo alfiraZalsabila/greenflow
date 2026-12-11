@@ -19,7 +19,7 @@ import { dirname, join } from "path";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 config({ path: join(__dirname, "../../.env") });
 
-const projectId = process.env.FIREBASE_PROJECT_ID || "demo-greenflow";
+const projectId = process.env.FIREBASE_PROJECT_ID || "irigasisawi-a28c1";
 const useEmulator = process.env.FIREBASE_USE_EMULATOR === "true";
 
 if (!projectId) throw new Error("FIREBASE_PROJECT_ID wajib diisi");
@@ -153,62 +153,34 @@ async function seedDemo() {
     console.log(`   ✓ Pengguna: ${pengguna.nama} (${pengguna.email})`);
   }
 
-  // 2. Buat lahan (multiple)
+  // 2. Buat 1 lahan demo
   console.log("\n2️⃣  Membuat lahan demo...");
   
-  const lahans = [
-    {
-      id: "lh-demo-01",
-      nama: "Lahan Sawi A",
-      lokasi: "Parepare, Sulawesi Selatan",
-      luasM2: 100,
+  const lahanId = "lh-demo-01";
+  await db.collection("lahan").doc(lahanId).set({
+    nama: "Lahan Sayuran Demo",
+    lokasi: "Parepare, Sulawesi Selatan",
+    luasM2: 100,
+    status: "aktif",
+    parameter: {
       ambangKering: 30,
-      ambangCukup: 60,
-    },
-    {
-      id: "lh-demo-02",
-      nama: "Lahan Selada B",
-      lokasi: "Makassar, Sulawesi Selatan",
-      luasM2: 150,
-      ambangKering: 35,
-      ambangCukup: 65,
-    },
-    {
-      id: "lh-demo-03",
-      nama: "Lahan Cabai C",
-      lokasi: "Gowa, Sulawesi Selatan",
-      luasM2: 80,
-      ambangKering: 25,
-      ambangCukup: 55,
-    },
-  ];
-
-  for (const lahan of lahans) {
-    await db.collection("lahan").doc(lahan.id).set({
-      nama: lahan.nama,
-      lokasi: lahan.lokasi,
-      luasM2: lahan.luasM2,
-      status: "aktif",
-      parameter: {
-        ambangKering: lahan.ambangKering,
-        titikTengah: Math.round((lahan.ambangKering + lahan.ambangCukup) / 2),
-        ambangCukup: lahan.ambangCukup,
-        maxDurationSec: 20,
-        intervalSec: 300,
-        fuzzy: {
-          keringSec: 20,
-          lembapSec: 5,
-          basahSec: 0,
-        },
-        diperbaruiPada: nowUtc(),
+      titikTengah: 55,
+      ambangCukup: 80,
+      maxDurationSec: 20,
+      intervalSec: 300,
+      fuzzy: {
+        keringSec: 20,
+        lembapSec: 5,
+        basahSec: 0,
       },
-      dibuatPada: nowUtc(),
       diperbaruiPada: nowUtc(),
-      dibuatOleh: admin.uid,
-      diperbaruiOleh: admin.uid,
-    });
-    console.log(`   ✓ Lahan: ${lahan.id}`);
-  }
+    },
+    dibuatPada: nowUtc(),
+    diperbaruiPada: nowUtc(),
+    dibuatOleh: admin.uid,
+    diperbaruiOleh: admin.uid,
+  });
+  console.log(`   ✓ Lahan: ${lahanId}`);
 
   // 3. Buat perangkat untuk setiap lahan
   console.log("\n3️⃣  Membuat perangkat...");
@@ -219,7 +191,7 @@ async function seedDemo() {
       perangkat: [
         {
           id: "gf-01",
-          nama: "ESP32 Lahan Sawi",
+          nama: "ESP32 Lahan Sayuran",
           tipe: "pengendali" as const,
           moisture: 48,
         },
@@ -230,56 +202,22 @@ async function seedDemo() {
           parentId: "gf-01",
         },
         {
-          id: "pmp-01",
-          nama: "Pompa Utama",
-          tipe: "pompa" as const,
-          parentId: "gf-01",
-        },
-      ],
-    },
-    {
-      lahanId: "lh-demo-02",
-      perangkat: [
-        {
-          id: "gf-02",
-          nama: "ESP32 Lahan Selada",
-          tipe: "pengendali" as const,
-          moisture: 52,
-        },
-        {
           id: "sen-02",
           nama: "Sensor Kelembapan 2",
           tipe: "sensor" as const,
-          parentId: "gf-02",
-        },
-        {
-          id: "pmp-02",
-          nama: "Pompa Cadangan",
-          tipe: "pompa" as const,
-          parentId: "gf-02",
-        },
-      ],
-    },
-    {
-      lahanId: "lh-demo-03",
-      perangkat: [
-        {
-          id: "gf-03",
-          nama: "ESP32 Lahan Cabai",
-          tipe: "pengendali" as const,
-          moisture: 35,
+          parentId: "gf-01",
         },
         {
           id: "sen-03",
           nama: "Sensor Kelembapan 3",
           tipe: "sensor" as const,
-          parentId: "gf-03",
+          parentId: "gf-01",
         },
         {
-          id: "pmp-03",
-          nama: "Pompa Cadangan 2",
+          id: "pmp-01",
+          nama: "Pompa Utama",
           tipe: "pompa" as const,
-          parentId: "gf-03",
+          parentId: "gf-01",
         },
       ],
     },
@@ -470,7 +408,7 @@ async function seedDemo() {
         readAt: deviceReadAtTs,
         receivedAt: Timestamp.fromDate(new Date(r.time + 2000)),
         seq: i + 1,
-        moisturePct: Math.round(adjustedMoisture * 10) / 10,
+        moisture: Math.round(adjustedMoisture * 10) / 10, // Standardized field name (not moisturePct)
         adcRaw: Math.round(
           3500 - ((adjustedMoisture / 100) * (3500 - 1500))
         ),
@@ -605,89 +543,205 @@ async function seedDemo() {
 
   // 7. Buat kalibrasi untuk setiap sensor
   console.log("\n7️⃣  Membuat kalibrasi sensor...");
-  for (const config of deviceConfigs) {
-    const sensor = config.perangkat.find((p) => p.tipe === "sensor");
-    if (sensor) {
-      await db.collection("kalibrasi").doc(sensor.id).set({
-        deviceId: sensor.id,
-        lahanId: config.lahanId,
-        adcKering: 3500,
-        adcBasah: 1500,
-        dibuatPada: nowUtc(),
-        diperbaruiPada: nowUtc(),
-        diperbaruiOleh: admin.uid,
-        versiSkema: 1,
-      });
-      console.log(`   ✓ Kalibrasi untuk ${sensor.id}`);
+  
+  // Get all devices and create kalibrasi for sensors
+  const devicesSnap = await db.collection("devices").get();
+  let kalibrasiCount = 0;
+  
+  for (const deviceDoc of devicesSnap.docs) {
+    const device = deviceDoc.data() as any;
+    const deviceId = deviceDoc.id;
+    
+    // Only create kalibrasi for sensors
+    if (device.tipe === "sensor") {
+      const existingKalibrasi = await db.collection("kalibrasi").doc(deviceId).get();
+      
+      if (!existingKalibrasi.exists) {
+        // Create default kalibrasi for this sensor
+        await db.collection("kalibrasi").doc(deviceId).set({
+          deviceId: deviceId,
+          lahanId: device.lahanId,
+          adcKering: 3500,
+          adcBasah: 1500,
+          dibuatPada: nowUtc(),
+          diperbaruiPada: nowUtc(),
+          diperbaruiOleh: admin.uid,
+          versiSkema: 1,
+        });
+        console.log(`   ✓ Kalibrasi untuk ${deviceId}`);
+        kalibrasiCount++;
+      }
     }
+  }
+  
+  if (kalibrasiCount === 0) {
+    console.log("   (Semua sensor sudah memiliki kalibrasi)");
   }
 
   // 8. Buat notifikasi sampel
   console.log("\n8️⃣  Membuat notifikasi sampel...");
   const notificationSamples = [
+    // Kering Soil - Warnings & Info
     {
       tipe: "kering_soil" as const,
       lahanId: "lh-demo-01",
-      perangkatId: "gf-01",
-      pesan: "Tanah di Lahan Sawi sudah kering, penyiraman segera dimulai",
+      perangkatId: "sen-01",
+      pesan: "Kelembapan tanah di Lahan Sawi turun 45%, penyiraman otomatis akan segera dimulai",
       severity: "warning" as const,
       time: now - 2 * 60 * 60 * 1000,
+      baca: false,
     },
     {
-      tipe: "sensor_error" as const,
+      tipe: "kering_soil" as const,
       lahanId: "lh-demo-02",
       perangkatId: "sen-02",
-      pesan: "Sensor kelembapan mengalami gangguan, kalibrasi diperlukan",
-      severity: "error" as const,
-      time: now - 90 * 60 * 1000,
+      pesan: "Kelembapan tanah optimal, tetap dalam kondisi ideal",
+      severity: "info" as const,
+      time: now - 100 * 60 * 1000,
+      baca: true,
     },
+    {
+      tipe: "kering_soil" as const,
+      lahanId: "lh-demo-03",
+      perangkatId: "sen-03",
+      pesan: "Kelembapan tanah mencapai level kritis 35%, penyiraman prioritas tinggi",
+      severity: "error" as const,
+      time: now - 85 * 60 * 1000,
+      baca: false,
+    },
+
+    // Pump Failure - Errors & Warnings
     {
       tipe: "pump_failure" as const,
       lahanId: "lh-demo-03",
       perangkatId: "pmp-03",
-      pesan: "Pompa tidak merespon perintah, periksa koneksi",
+      pesan: "Pompa penyiram pada Lahan Kapri tidak merespon perintah. Gagal mengirim sinyal kontrol ke perangkat",
       severity: "error" as const,
-      time: now - 60 * 60 * 1000,
-    },
-    {
-      tipe: "manual_trigger" as const,
-      lahanId: "lh-demo-01",
-      perangkatId: "gf-01",
-      pesan: "Penyiraman manual dimulai oleh admin",
-      severity: "info" as const,
-      time: now - 30 * 60 * 1000,
-    },
-    {
-      tipe: "system_alert" as const,
-      lahanId: "lh-demo-02",
-      perangkatId: "gf-02",
-      pesan: "Firmware update tersedia untuk perangkat ini",
-      severity: "info" as const,
-      time: now - 15 * 60 * 1000,
-    },
-    {
-      tipe: "kering_soil" as const,
-      lahanId: "lh-demo-02",
-      perangkatId: "gf-02",
-      pesan: "Tanah di Lahan Selada mencapai kelembapan optimal",
-      severity: "info" as const,
-      time: now - 10 * 60 * 1000,
+      time: now - 90 * 60 * 1000,
+      baca: false,
     },
     {
       tipe: "pump_failure" as const,
       lahanId: "lh-demo-01",
       perangkatId: "pmp-01",
-      pesan: "Pompa Utama sedang dalam operasi normal",
+      pesan: "Tekanan pompa lebih rendah dari normal. Periksa kondisi fisik pompa",
+      severity: "warning" as const,
+      time: now - 60 * 60 * 1000,
+      baca: true,
+    },
+    {
+      tipe: "pump_failure" as const,
+      lahanId: "lh-demo-02",
+      perangkatId: "pmp-02",
+      pesan: "Pompa beroperasi normal, semua parameter dalam kondisi optimal",
       severity: "info" as const,
-      time: now - 5 * 60 * 1000,
+      time: now - 45 * 60 * 1000,
+      baca: true,
+    },
+
+    // Sensor Error - Critical & Warnings
+    {
+      tipe: "sensor_error" as const,
+      lahanId: "lh-demo-02",
+      perangkatId: "sen-02",
+      pesan: "Sensor kelembapan mengalami gangguan komunikasi. Data tidak valid selama 5 menit terakhir",
+      severity: "error" as const,
+      time: now - 90 * 60 * 1000,
+      baca: false,
+    },
+    {
+      tipe: "sensor_error" as const,
+      lahanId: "lh-demo-01",
+      perangkatId: "sen-01",
+      pesan: "Kalibrasi sensor kelembapan direkomendasikan untuk akurasi optimal",
+      severity: "warning" as const,
+      time: now - 50 * 60 * 1000,
+      baca: true,
     },
     {
       tipe: "sensor_error" as const,
       lahanId: "lh-demo-03",
       perangkatId: "sen-03",
-      pesan: "Pembacaan sensor stabil kembali",
+      pesan: "Pembacaan sensor suhu kembali normal setelah gangguan singkat",
+      severity: "info" as const,
+      time: now - 35 * 60 * 1000,
+      baca: true,
+    },
+
+    // Manual Trigger - Info & Warnings
+    {
+      tipe: "manual_trigger" as const,
+      lahanId: "lh-demo-01",
+      perangkatId: "gf-01",
+      pesan: "Penyiraman manual dimulai oleh admin (Durasi: 10 menit)",
+      severity: "info" as const,
+      time: now - 30 * 60 * 1000,
+      baca: false,
+    },
+    {
+      tipe: "manual_trigger" as const,
+      lahanId: "lh-demo-02",
+      perangkatId: "gf-02",
+      pesan: "Penyiraman manual dihentikan lebih awal oleh user",
+      severity: "warning" as const,
+      time: now - 25 * 60 * 1000,
+      baca: true,
+    },
+    {
+      tipe: "manual_trigger" as const,
+      lahanId: "lh-demo-03",
+      perangkatId: "gf-03",
+      pesan: "Parameter penyiraman diubah: Threshold 50% → 45%",
+      severity: "info" as const,
+      time: now - 20 * 60 * 1000,
+      baca: true,
+    },
+
+    // System Alert - Info & Warnings
+    {
+      tipe: "system_alert" as const,
+      lahanId: "lh-demo-02",
+      perangkatId: "gf-02",
+      pesan: "Firmware v2.3.1 tersedia untuk perangkat pengendali. Update direkomendasikan",
+      severity: "info" as const,
+      time: now - 15 * 60 * 1000,
+      baca: false,
+    },
+    {
+      tipe: "system_alert" as const,
+      lahanId: "lh-demo-01",
+      perangkatId: "gf-01",
+      pesan: "Koneksi WiFi perangkat hilang. Perangkat akan reconnect otomatis",
+      severity: "warning" as const,
+      time: now - 12 * 60 * 1000,
+      baca: false,
+    },
+    {
+      tipe: "system_alert" as const,
+      lahanId: "lh-demo-03",
+      perangkatId: "gf-03",
+      pesan: "Backup konfigurasi selesai. Data tersimpan dengan aman di cloud",
+      severity: "info" as const,
+      time: now - 8 * 60 * 1000,
+      baca: true,
+    },
+    {
+      tipe: "system_alert" as const,
+      lahanId: "lh-demo-01",
+      perangkatId: "gf-01",
+      pesan: "Penyimpanan lokal 85% penuh. Pertahankan log hanya untuk 7 hari terakhir",
+      severity: "warning" as const,
+      time: now - 5 * 60 * 1000,
+      baca: false,
+    },
+    {
+      tipe: "system_alert" as const,
+      lahanId: "lh-demo-02",
+      perangkatId: "gf-02",
+      pesan: "Pemeliharaan sistem terjadwal. Tidak ada gangguan pada layanan",
       severity: "info" as const,
       time: now - 2 * 60 * 1000,
+      baca: true,
     },
   ];
 
@@ -699,7 +753,7 @@ async function seedDemo() {
       perangkatId: notif.perangkatId,
       pesan: notif.pesan,
       severity: notif.severity,
-      baca: false,
+      baca: notif.baca,
       dibuatPada: Timestamp.fromDate(new Date(notif.time)),
       versiSkema: 1,
     });

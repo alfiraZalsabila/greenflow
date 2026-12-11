@@ -6,10 +6,13 @@ import { env, isProduction } from "./env.js";
 
 if (env.FIREBASE_USE_EMULATOR) {
   // Firebase Admin membaca variabel ini saat inisialisasi.
+  console.log("Using emulator: true");
   process.env.FIREBASE_AUTH_EMULATOR_HOST =
     env.FIREBASE_AUTH_EMULATOR_HOST ?? "127.0.0.1:9099";
   process.env.FIRESTORE_EMULATOR_HOST =
     env.FIRESTORE_EMULATOR_HOST ?? "127.0.0.1:8080";
+} else {
+  console.log("Using emulator: false");
 }
 
 const credential = (() => {
@@ -43,6 +46,7 @@ const app =
   getApps()[0] ??
   initializeApp({
     projectId: env.FIREBASE_PROJECT_ID,
+    databaseURL: `https://${env.FIREBASE_PROJECT_ID}-default-rtdb.asia-southeast1.firebasedatabase.app`,
     ...(credential ? { credential } : {}),
   });
 

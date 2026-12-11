@@ -12,7 +12,7 @@ export interface ReadingDocument {
   id: string; // doc ID = {perangkatId}_{readAtISO} (e.g., "gf-01_2026-11-01T20:35Z")
   perangkatId: string;
   lahanId: string;
-  moisturePct: number; // 0-100
+  moisture: number; // 0-100 (standardized field name - NOT moisturePct or soilMoisture)
   pumpState: "ON" | "OFF";
   readAt: Timestamp; // UTC time of reading
   fuzzy?: ReadingFuzzy; // optional fuzzy logic output
@@ -23,7 +23,7 @@ export interface ReadingResponse {
   id: string;
   perangkatId: string;
   lahanId: string;
-  moisturePct: number;
+  moisture: number; // standardized field name
   pumpState: "ON" | "OFF";
   readAt: string; // ISO8601
   fuzzy?: ReadingFuzzy;

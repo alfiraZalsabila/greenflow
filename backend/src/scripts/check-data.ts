@@ -12,7 +12,7 @@ process.env.FIREBASE_USE_EMULATOR = "true";
 process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9099";
 process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
 
-const app = initializeApp({ projectId: "demo-greenflow" });
+const app = initializeApp({ projectId: "irigasisawi-a28c1" });
 const db = getFirestore(app);
 getAuth(app); // Initialize auth emulator
 

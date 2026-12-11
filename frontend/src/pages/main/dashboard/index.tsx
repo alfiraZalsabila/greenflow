@@ -1,12 +1,22 @@
-import { useLahan, useDevices, useLatestReadings } from "@/hooks/use-dashboard";
+import { useLahan, useDevices } from "@/hooks/use-dashboard";
+import { useRealtimeStatus } from "@/hooks/use-realtime-db";
 import { PageBreadcrumb } from "@/components/shared/page-breadcrumb";
 import { PageMeta } from "@/components/shared/page-meta";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { BoltIcon, LeafIcon, LinkIcon, WaterDropIcon } from "@/icons";
+import {
+  BoltIcon,
+  LeafIcon,
+  ChipIcon,
+  WaterDropIcon,
+  SunIcon,
+  CloudIcon,
+} from "@/icons";
 import { Link } from "react-router";
 import { useState, useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/api/client";
 
 export default function DashboardPage() {
   const { data: lahanList = [], isLoading: lahanLoading } = useLahan();
@@ -22,43 +32,144 @@ export default function DashboardPage() {
 
   const { data: devices = [] } = useDevices(lahanId);
 
-  // Get sensor for latest reading
-  const sensor = useMemo(() => {
-    return devices.find((d) => d.tipe === "sensor");
+  // Read the latest ESP32 status payload from Firebase Realtime Database
+  const { data: realtimeStatus, isLoading: realtimeLoading } =
+    useRealtimeStatus();
+
+  // Get pump status from devices (used as fallback when RTDB has no data)
+  const pump = useMemo(() => {
+    return devices.find((d) => d.tipe === "pompa");
   }, [devices]);
 
-  const { data: latestReading } = useLatestReadings(sensor?.id);
+  // Fetch watering history
+  const { data: wateringHistory = [] } = useQuery({
+    queryKey: ["watering-history", lahanId],
+    queryFn: async () => {
+      try {
+        const res = await api.get<{ waterings: Array<Record<string, unknown>> }>(`/waterings?lahanId=${lahanId}`);
+        return res.waterings || [];
+      } catch {
+        return [];
+      }
+    },
+    enabled: !!lahanId,
+  });
 
-  // Count online devices
-  const onlineCount = useMemo(() => {
-    return devices.filter((d) => d.statusTerakhir?.online).length;
-  }, [devices]);
+  const moisture = realtimeStatus?.tanah?.rata ?? null;
+  const kategori = realtimeStatus?.tanah?.kategori ?? null;
+  const suhu = realtimeStatus?.udara?.suhu ?? null;
+  const rh = realtimeStatus?.udara?.rh ?? null;
+  const dhtOk = realtimeStatus?.udara?.dht_ok;
+  const fuzzyDetik = realtimeStatus?.fuzzy_detik ?? null;
+  const mode =
+    realtimeStatus?.mode === "auto"
+      ? "Otomatis"
+      : realtimeStatus?.mode === "manual"
+        ? "Manual"
+        : null;
+  const pumpState =
+    realtimeStatus?.pompa !== undefined
+      ? realtimeStatus.pompa
+        ? "ON"
+        : "OFF"
+      : (pump?.statusTerakhir?.pumpState ?? "—");
 
-  // Get latest moisture and pump status
-  const moisture = latestReading?.moisturePct ?? null;
-  const pumpState = latestReading?.pumpState ?? null;
+  const currentLahan = lahanList.find((l) => l.id === lahanId);
+
+  const kategoriLabel: Record<string, string> = {
+    KERING: "Kering",
+    NORMAL: "Normal",
+    BASAH: "Basah",
+    LEPAS: "Sensor lepas",
+  };
+
+  const getKategoriText = (value: string | null) => {
+    if (!value) return null;
+    return kategoriLabel[value.toUpperCase()] ?? value;
+  };
+
+  const getKategoriColor = (value: string | null) => {
+    switch (value?.toUpperCase()) {
+      case "KERING":
+        return "text-red-600 dark:text-red-400";
+      case "BASAH":
+        return "text-blue-600 dark:text-blue-400";
+      case "LEPAS":
+        return "text-gray-600 dark:text-gray-400";
+      default:
+        return "text-green-600 dark:text-green-400";
+    }
+  };
+
+  const updatedAt = realtimeStatus?.ts
+    ? new Date(realtimeStatus.ts).toLocaleTimeString("id-ID", {
+        timeZone: "Asia/Makassar",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      })
+    : null;
+
+  const formatUptime = (seconds?: number) => {
+    if (seconds === undefined || seconds === null) return "—";
+    const days = Math.floor(seconds / 86400);
+    const hours = Math.floor((seconds % 86400) / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    if (days > 0) return `${days} hari ${hours} jam`;
+    if (hours > 0) return `${hours} jam ${minutes} menit`;
+    return `${minutes} menit`;
+  };
+
+  const formatClock = (value?: string) => {
+    if (!value || value === "-" || value === "RTC-ERR") return "—";
+    return value;
+  };
 
   const stats = [
     {
       label: "Kelembapan tanah",
-      value: moisture !== null ? `${moisture}%` : "—",
-      hint: moisture !== null ? "Data terbaru" : "Menunggu data sensor",
+      value: moisture !== null ? `${moisture.toFixed(1)}%` : "—",
+      hint: kategori
+        ? `Kategori: ${getKategoriText(kategori)}`
+        : "Menunggu data sensor",
       icon: LeafIcon,
-      color: "text-green-600 dark:text-green-400",
+      color: getKategoriColor(kategori),
     },
     {
-      label: "Status pompa",
-      value: pumpState ? pumpState : "—",
-      hint: pumpState === "ON" ? "Pompa aktif" : pumpState === "OFF" ? "Pompa mati" : "—",
+      label: "Suhu udara",
+      value: suhu !== null ? `${suhu.toFixed(1)}°C` : "—",
+      hint:
+        dhtOk === false
+          ? "Sensor DHT tidak terbaca"
+          : "Pembacaan sensor DHT11",
+      icon: SunIcon,
+      color: "text-orange-600 dark:text-orange-400",
+    },
+    {
+      label: "Kelembapan udara",
+      value: rh !== null ? `${rh}%` : "—",
+      hint: "Kelembapan relatif (RH)",
+      icon: CloudIcon,
+      color: "text-blue-600 dark:text-blue-400",
+    },
+    {
+      label: "Status Pompa",
+      value: pumpState,
+      hint:
+        mode !== null
+          ? `Mode: ${mode}${
+              realtimeStatus?.cooldown_detik
+                ? ` · Cooldown ${realtimeStatus.cooldown_detik} detik`
+                : ""
+            }`
+          : pumpState === "ON"
+            ? "Pompa aktif"
+            : "Pompa mati",
       icon: BoltIcon,
-      color: pumpState === "ON" ? "text-orange-600 dark:text-orange-400" : "text-gray-600 dark:text-gray-400",
-    },
-    {
-      label: "Perangkat online",
-      value: `${onlineCount} / ${devices.length}`,
-      hint: onlineCount > 0 ? "Terhubung" : "Tidak ada perangkat online",
-      icon: LinkIcon,
-      color: onlineCount > 0 ? "text-blue-600 dark:text-blue-400" : "text-red-600 dark:text-red-400",
+      color:
+        pumpState === "ON"
+          ? "text-orange-600 dark:text-orange-400"
+          : "text-gray-600 dark:text-gray-400",
     },
   ];
 
@@ -76,8 +187,6 @@ export default function DashboardPage() {
       </div>
     );
   }
-
-  const currentLahan = lahanList.find((l) => l.id === lahanId);
 
   return (
     <div className="space-y-6">
@@ -112,7 +221,7 @@ export default function DashboardPage() {
       )}
 
       {/* Stats cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-6">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 xl:grid-cols-4">
         {stats.map((stat) => {
           const Icon = stat.icon;
 
@@ -146,6 +255,160 @@ export default function DashboardPage() {
         })}
       </div>
 
+      {/* Real-time status from Realtime Database */}
+      <Card>
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle className="flex items-center gap-2 text-title-sm">
+              <ChipIcon className="size-5" />
+              Status Realtime Perangkat
+            </CardTitle>
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              {updatedAt
+                ? `Diperbarui ${updatedAt} WITA`
+                : realtimeLoading
+                  ? "Memuat data..."
+                  : "Belum ada data dari perangkat"}
+            </p>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {realtimeStatus ? (
+            <div className="space-y-5">
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+                <div>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    Kategori Tanah
+                  </p>
+                  <Badge
+                    variant="light"
+                    color={
+                      kategori?.toUpperCase() === "KERING"
+                        ? "error"
+                        : kategori?.toUpperCase() === "BASAH"
+                          ? "info"
+                          : kategori?.toUpperCase() === "LEPAS"
+                            ? "gray"
+                            : "success"
+                    }
+                    size="sm"
+                    className="mt-1"
+                  >
+                    {getKategoriText(kategori) ?? "—"}
+                  </Badge>
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    Rata-rata Tanah
+                  </p>
+                  <p className="mt-1 text-lg font-semibold">
+                    {moisture !== null ? `${moisture.toFixed(1)}%` : "—"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    Rekomendasi Fuzzy
+                  </p>
+                  <p className="mt-1 text-lg font-semibold">
+                    {fuzzyDetik !== null ? `${fuzzyDetik.toFixed(2)} detik` : "—"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">Mode</p>
+                  <p className="mt-1 text-lg font-semibold">{mode ?? "—"}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    Cooldown Pompa
+                  </p>
+                  <p className="mt-1 text-lg font-semibold">
+                    {realtimeStatus.cooldown_detik !== undefined
+                      ? `${realtimeStatus.cooldown_detik} detik`
+                      : "—"}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {(["s1", "s2", "s3"] as const).map((key) => {
+                  const sensor = realtimeStatus.tanah?.[key];
+                  return (
+                    <div
+                      key={key}
+                      className="rounded-lg border border-gray-200 p-4 dark:border-gray-700"
+                    >
+                      <p className="text-xs font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400">
+                        Sensor {key.toUpperCase()}
+                      </p>
+                      <p className="mt-1 text-2xl font-semibold">
+                        {sensor?.pct !== undefined ? `${sensor.pct}%` : "—"}
+                      </p>
+                      <p className="text-xs text-gray-500 dark:text-gray-400">
+                        Raw: {sensor?.raw ?? "—"}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="grid grid-cols-2 gap-4 border-t border-gray-100 pt-4 text-sm sm:grid-cols-3 lg:grid-cols-5 dark:border-gray-800">
+                <div>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    Siram Terakhir
+                  </p>
+                  <p className="mt-1 font-medium">
+                    {formatClock(realtimeStatus.siram_terakhir)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    Waktu Perangkat
+                  </p>
+                  <p className="mt-1 font-medium">
+                    {formatClock(realtimeStatus.waktu)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    Uptime
+                  </p>
+                  <p className="mt-1 font-medium">
+                    {formatUptime(realtimeStatus.uptime_s)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    Sinyal WiFi
+                  </p>
+                  <p className="mt-1 font-medium">
+                    {realtimeStatus.wifi_rssi !== undefined
+                      ? `${realtimeStatus.wifi_rssi} dBm`
+                      : "—"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    Sensor DHT
+                  </p>
+                  <p className="mt-1 font-medium">
+                    {dhtOk === undefined
+                      ? "—"
+                      : dhtOk
+                        ? "Terbaca"
+                        : "Tidak terbaca"}
+                  </p>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm text-gray-600 dark:text-gray-300">
+              Menunggu data status dari perangkat. Pastikan ESP32 terhubung dan
+              mengirim data ke Realtime Database.
+            </p>
+          )}
+        </CardContent>
+      </Card>
+
       {/* Current lahan info */}
       {currentLahan && (
         <Card>
@@ -178,18 +441,18 @@ export default function DashboardPage() {
               </div>
               <div>
                 <p className="text-gray-500 dark:text-gray-400">Ambang Kering</p>
-                <p className="font-medium">{currentLahan.parameter.ambangKering}%</p>
+                <p className="font-medium">{currentLahan?.parameter?.ambangKering ?? 30}%</p>
               </div>
               <div>
                 <p className="text-gray-500 dark:text-gray-400">Ambang Cukup</p>
-                <p className="font-medium">{currentLahan.parameter.ambangCukup}%</p>
+                <p className="font-medium">{currentLahan?.parameter?.ambangCukup ?? 60}%</p>
               </div>
               <div>
                 <p className="text-gray-500 dark:text-gray-400">
                   Interval Pembacaan
                 </p>
                 <p className="font-medium">
-                  {Math.round(currentLahan.parameter.intervalSec / 60)} menit
+                  {Math.round((currentLahan?.parameter?.intervalSec ?? 300) / 60)} menit
                 </p>
               </div>
             </div>
@@ -264,13 +527,42 @@ export default function DashboardPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-sm text-gray-600 dark:text-gray-300">
-              Lihat semua event penyiraman otomatis dan manual untuk lahan ini.
-            </p>
+            {wateringHistory.length > 0 ? (
+              <div className="mb-4 space-y-3">
+                {wateringHistory.map((item, idx) => {
+                  const historyItem = item as Record<string, unknown>;
+                  const waktuObj = historyItem.waktu as { seconds?: number } | undefined;
+                  const waktuVal = historyItem.waktu;
+                  const waktuStr = waktuObj?.seconds 
+                    ? new Date(waktuObj.seconds * 1000).toLocaleString("id-ID")
+                    : typeof waktuVal === "string" || typeof waktuVal === "number"
+                      ? new Date(waktuVal).toLocaleString("id-ID")
+                      : "—";
+
+                  return (
+                    <div key={String(historyItem.id ?? idx)} className="flex items-center justify-between border-b border-gray-100 pb-2 last:border-0 dark:border-gray-800">
+                      <div>
+                        <p className="text-sm font-medium">{historyItem.tipe === "manual" ? "Manual" : "Otomatis"}</p>
+                        <p className="text-xs text-gray-500">
+                          {waktuStr}
+                        </p>
+                      </div>
+                      <div className="dashboard-item-duration text-right">
+                        <p className="text-sm font-semibold text-blue-600">{String(historyItem.durasi ?? historyItem.durasi_detik ?? "—")} detik</p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="text-sm text-gray-600 dark:text-gray-300">
+                Lihat semua event penyiraman otomatis dan manual untuk lahan ini.
+              </p>
+            )}
             <Button
               variant="ghost"
               size="sm"
-              className="mt-4"
+              className="w-full mt-2"
               nativeButton={false}
               render={<Link to="/penyiraman" />}
             >
@@ -295,7 +587,7 @@ export default function DashboardPage() {
               size="sm"
               className="mt-4"
               nativeButton={false}
-              render={<Link to="/kontrol-penyiraman" />}
+              render={<Link to="/penyiraman" />}
             >
               Buka Kontrol
             </Button>

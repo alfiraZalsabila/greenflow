@@ -1,26 +1,51 @@
-import { getFirestore } from "firebase-admin/firestore";
+import { getFirestore, Timestamp } from "firebase-admin/firestore";
 import { KalibrasiResponse, KalibrasiDocument } from "./kalibrasi.types.js";
 
 const db = getFirestore();
+
+function toIsoString(value: unknown): string {
+  if (value instanceof Date) return value.toISOString();
+  if (
+    typeof value === "object" &&
+    value !== null &&
+    "toDate" in value &&
+    typeof (value as { toDate: unknown }).toDate === "function"
+  ) {
+    const date = (value as { toDate: () => Date }).toDate();
+    if (date instanceof Date) return date.toISOString();
+  }
+  return new Date().toISOString();
+}
 
 export class KalibrasiService {
   /**
    * Ambil kalibrasi by device ID
    */
   static async getKalibrasiByDeviceId(deviceId: string): Promise<KalibrasiResponse | null> {
-    const doc = await db.collection("kalibrasi").doc(deviceId).get();
-    if (!doc.exists) return null;
+    try {
+      const doc = await db.collection("kalibrasi").doc(deviceId).get();
+      
+      if (!doc.exists) {
+        console.log(`[Kalibrasi] Document ${deviceId} does not exist in kalibrasi collection`);
+        return null;
+      }
 
-    const data = doc.data() as KalibrasiDocument;
-    return {
-      id: doc.id,
-      deviceId: data.deviceId,
-      lahanId: data.lahanId,
-      adcKering: data.adcKering,
-      adcBasah: data.adcBasah,
-      diperbaruiPada: data.diperbaruiPada.toDate().toISOString(),
-      diperbaruiOleh: data.diperbaruiOleh,
-    };
+      const data = doc.data() as KalibrasiDocument;
+      console.log(`[Kalibrasi] Found data for ${deviceId}:`, data);
+
+      return {
+        id: doc.id,
+        deviceId: data.deviceId,
+        lahanId: data.lahanId,
+        adcKering: data.adcKering,
+        adcBasah: data.adcBasah,
+        diperbaruiPada: toIsoString(data.diperbaruiPada),
+        diperbaruiOleh: data.diperbaruiOleh,
+      };
+    } catch (error) {
+      console.error(`[Kalibrasi] Error getting kalibrasi for ${deviceId}:`, error);
+      throw error;
+    }
   }
 
   /**
@@ -36,7 +61,7 @@ export class KalibrasiService {
         lahanId: data.lahanId,
         adcKering: data.adcKering,
         adcBasah: data.adcBasah,
-        diperbaruiPada: data.diperbaruiPada.toDate().toISOString(),
+        diperbaruiPada: toIsoString(data.diperbaruiPada),
         diperbaruiOleh: data.diperbaruiOleh,
       };
     });
@@ -50,13 +75,13 @@ export class KalibrasiService {
     data: Omit<KalibrasiDocument, "id" | "dibuatPada" | "diperbaruiPada" | "versiSkema" | "diperbaruiOleh">,
     diperbaruiOleh: string,
   ): Promise<KalibrasiResponse> {
-    const now = new Date();
+    const now = Timestamp.now();
     const kalibrasiData: KalibrasiDocument = {
       ...data,
       id: deviceId,
       diperbaruiOleh,
-      dibuatPada: { toDate: () => now } as any,
-      diperbaruiPada: { toDate: () => now } as any,
+      dibuatPada: now,
+      diperbaruiPada: now,
       versiSkema: 1,
     };
 
@@ -68,7 +93,7 @@ export class KalibrasiService {
       lahanId: data.lahanId,
       adcKering: data.adcKering,
       adcBasah: data.adcBasah,
-      diperbaruiPada: now.toISOString(),
+      diperbaruiPada: now.toDate().toISOString(),
       diperbaruiOleh,
     };
   }
@@ -86,10 +111,10 @@ export class KalibrasiService {
       throw new Error("Kalibrasi tidak ditemukan");
     }
 
-    const now = new Date();
+    const now = Timestamp.now();
     const updateData = {
       ...data,
-      diperbaruiPada: { toDate: () => now } as any,
+      diperbaruiPada: now,
       diperbaruiOleh,
     };
 
@@ -104,7 +129,7 @@ export class KalibrasiService {
       lahanId: kalibrasiData.lahanId,
       adcKering: kalibrasiData.adcKering,
       adcBasah: kalibrasiData.adcBasah,
-      diperbaruiPada: kalibrasiData.diperbaruiPada.toDate().toISOString(),
+      diperbaruiPada: toIsoString(kalibrasiData.diperbaruiPada),
       diperbaruiOleh: kalibrasiData.diperbaruiOleh,
     };
   }
@@ -121,8 +146,7 @@ export class KalibrasiService {
       throw new Error("Kalibrasi tidak ditemukan");
     }
 
-    const data = doc.data() as KalibrasiDocument;
-    const now = new Date();
+    const now = Timestamp.now();
 
     // Reset to default values
     const defaultADCKering = 800;
@@ -131,7 +155,7 @@ export class KalibrasiService {
     await db.collection("kalibrasi").doc(deviceId).update({
       adcKering: defaultADCKering,
       adcBasah: defaultADCBasah,
-      diperbaruiPada: { toDate: () => now } as any,
+      diperbaruiPada: now,
       diperbaruiOleh,
     });
 
@@ -144,7 +168,7 @@ export class KalibrasiService {
       lahanId: kalibrasiData.lahanId,
       adcKering: kalibrasiData.adcKering,
       adcBasah: kalibrasiData.adcBasah,
-      diperbaruiPada: kalibrasiData.diperbaruiPada.toDate().toISOString(),
+      diperbaruiPada: toIsoString(kalibrasiData.diperbaruiPada),
       diperbaruiOleh: kalibrasiData.diperbaruiOleh,
     };
   }

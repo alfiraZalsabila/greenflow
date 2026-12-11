@@ -1,31 +1,52 @@
 import { Request, Response } from "express";
 import { WateringsService } from "./waterings.service.js";
+import type { WateringFilters } from "./waterings.service.js";
 import { AppError } from "@/lib/errors.js";
+import { sendControl } from "@/modules/kontrol/kontrol.service.js";
 
 export class WateringsController {
   /**
    * GET /api/v1/waterings
    * List waterings per lahan with pagination
+   * Jika lahanId tidak disertakan, return all waterings dari semua lahan
    */
   static async getWaterings(req: Request, res: Response) {
-    const { lahanId, limit = 20, offset = 0 } = req.query;
+    const { lahanId, limit = 20, offset = 0, pemicu, from, to } = req.query;
     const lahanIdStr = typeof lahanId === "string" ? lahanId : undefined;
+    const limitNum = Math.min(Number(limit) || 20, 100); // max 100
+    const offsetNum = Number(offset) || 0;
 
-    if (!lahanIdStr) {
-      throw AppError.badRequest([{ field: "lahanId", issue: "lahanId is required" }]);
+    const filters: WateringFilters = {};
+    if (pemicu === "otomatis" || pemicu === "manual") filters.pemicu = pemicu;
+    if (typeof from === "string" && from.length > 0) filters.from = from;
+    if (typeof to === "string" && to.length > 0) filters.to = to;
+
+    let result;
+
+    if (lahanIdStr) {
+      // Jika lahanId disertakan, ambil data dari lahan spesifik
+      result = await WateringsService.getWateringsByLahan(
+        lahanIdStr,
+        limitNum,
+        offsetNum,
+        filters,
+      );
+    } else {
+      // Jika lahanId tidak disertakan, ambil data dari semua lahan
+      result = await WateringsService.getAllWaterings(
+        limitNum,
+        offsetNum,
+        filters,
+      );
     }
 
-    const { waterings, total } = await WateringsService.getWateringsByLahan(
-      lahanIdStr,
-      Math.min(Number(limit) || 20, 100), // max 100
-      Number(offset) || 0,
-    );
+    const { waterings, total } = result;
 
     res.json({
       waterings,
       total,
-      limit: Math.min(Number(limit) || 20, 100),
-      offset: Number(offset) || 0,
+      limit: limitNum,
+      offset: offsetNum,
     });
   }
 
@@ -34,16 +55,10 @@ export class WateringsController {
    * Manual pump control (trigger watering)
    */
   static async triggerWatering(req: Request, res: Response) {
-    const { lahanId, durationSec } = req.body;
+    const { lahanId } = req.body;
 
     if (!lahanId || typeof lahanId !== "string") {
       throw AppError.badRequest([{ field: "lahanId", issue: "lahanId is required and must be a string" }]);
-    }
-
-    if (!durationSec || typeof durationSec !== "number" || durationSec <= 0 || durationSec > 3600) {
-      throw AppError.badRequest([
-        { field: "durationSec", issue: "durationSec is required, must be a number between 1 and 3600" },
-      ]);
     }
 
     const userId = req.user?.id;
@@ -51,14 +66,14 @@ export class WateringsController {
       throw AppError.unauthorized();
     }
 
-    const watering = await WateringsService.triggerManualWatering(
-      lahanId,
-      durationSec,
-      userId,
-      req.user?.nama || "Unknown",
+    // Alias lama untuk menyalakan pompa. Kontrol manual kini hanya ON/OFF
+    // tanpa durasi, ditulis ke Realtime Database /irigasi/kontrol.
+    const result = await sendControl(
+      { lahanId, aksi: "on" },
+      { id: userId, nama: req.user?.nama || "Unknown" },
     );
 
-    res.status(201).json(watering);
+    res.status(202).json(result);
   }
 
   /**

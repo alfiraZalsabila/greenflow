@@ -44,6 +44,7 @@ export { ChevronUpIcon } from "./chevron-up";
 export { ChipIcon } from "./chip";
 export { ClaudeIcon } from "./claude";
 export { ClockIcon } from "./clock";
+export { CloudIcon } from "./cloud";
 export { CodeIcon } from "./code";
 export { CopyIcon } from "./copy";
 export { DatabaseIcon } from "./database";

@@ -73,8 +73,8 @@ const useEmulator =
 
 export const env = {
   ...parsed.data,
-  FIREBASE_PROJECT_ID: parsed.data.FIREBASE_PROJECT_ID ?? "demo-greenflow",
-  FIREBASE_WEB_API_KEY: parsed.data.FIREBASE_WEB_API_KEY ?? "demo-api-key",
+  FIREBASE_PROJECT_ID: parsed.data.FIREBASE_PROJECT_ID ?? "irigasisawi-a28c1",
+  FIREBASE_WEB_API_KEY: parsed.data.FIREBASE_WEB_API_KEY ?? "AIzaSyAgepS0HbWw_mmXa_HuTc1_iBSoFXAZ8wA",
   FIREBASE_USE_EMULATOR: useEmulator,
   FIREBASE_AUTH_EMULATOR_HOST:
     parsed.data.FIREBASE_AUTH_EMULATOR_HOST ??

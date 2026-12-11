@@ -19,6 +19,9 @@ import parameterRouter from "./modules/parameter/parameter.routes.js";
 import kalibrasiRouter from "./modules/kalibrasi/kalibrasi.routes.js";
 import notifikasiRouter from "./modules/notifikasi/notifikasi.routes.js";
 import laporanRouter from "./modules/laporan/laporan.routes.js";
+import telemetryRouter from "./modules/telemetry/telemetry.routes.js";
+import realtimeRouter from "./modules/realtime/realtime.routes.js";
+import kontrolRouter from "./modules/kontrol/kontrol.routes.js";
 import { healthHandler } from "./routes/health.js";
 
 export const app = express();
@@ -46,6 +49,9 @@ app.use("/api/v1/parameter", csrfProtection, parameterRouter);
 app.use("/api/v1/kalibrasi", csrfProtection, kalibrasiRouter);
 app.use("/api/v1/notifikasi", csrfProtection, notifikasiRouter);
 app.use("/api/v1/laporan", csrfProtection, laporanRouter);
+app.use("/api/v1/telemetry", telemetryRouter);
+app.use("/api/v1/realtime", realtimeRouter);
+app.use("/api/v1/kontrol", csrfProtection, kontrolRouter);
 
 app.use(notFound);
 app.use(errorHandler);

@@ -37,7 +37,7 @@ export interface Device {
 
 export interface Reading {
   id: string;
-  moisturePct: number;
+  moisture: number; // standardized field name
   pumpState: "ON" | "OFF";
   readAt: string;
 }

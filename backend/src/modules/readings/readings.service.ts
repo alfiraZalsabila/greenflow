@@ -37,7 +37,7 @@ export class ReadingsService {
         id: doc.id,
         perangkatId: data.perangkatId,
         lahanId: data.lahanId,
-        moisturePct: data.moisturePct,
+        moisture: data.moisture, // standardized field name
         pumpState: data.pumpState,
         readAt: data.readAt.toDate().toISOString(),
         fuzzy: data.fuzzy,
@@ -67,7 +67,7 @@ export class ReadingsService {
       id: doc.id,
       perangkatId: data.perangkatId,
       lahanId: data.lahanId,
-      moisturePct: data.moisturePct,
+      moisture: data.moisture, // standardized field name
       pumpState: data.pumpState,
       readAt: data.readAt.toDate().toISOString(),
       fuzzy: data.fuzzy,
@@ -91,7 +91,7 @@ export class ReadingsService {
         id: doc.id,
         perangkatId: data.perangkatId,
         lahanId: data.lahanId,
-        moisturePct: data.moisturePct,
+        moisture: data.moisture, // standardized field name
         pumpState: data.pumpState,
         readAt: data.readAt.toDate().toISOString(),
         fuzzy: data.fuzzy,

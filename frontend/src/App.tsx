@@ -24,7 +24,7 @@ import {
   SignUpPage,
 } from "@/pages/others/auth";
 import "flatpickr/dist/flatpickr.css";
-import { Route, Routes } from "react-router";
+import { Route, Routes, Navigate } from "react-router";
 
 export default function App() {
   return (
@@ -36,6 +36,7 @@ export default function App() {
           <Route path="/lahan" element={<LahanPage />} />
           <Route path="/perangkat" element={<PerangkatPage />} />
           <Route path="/penyiraman" element={<PenyiramanPage />} />
+          <Route path="/kontrol-penyiraman" element={<Navigate to="/penyiraman" replace />} />
           <Route path="/riwayat" element={<RiwayatPage />} />
           <Route path="/parameter" element={<ParameterPage />} />
           <Route path="/kalibrasi" element={<KalibrasiPage />} />

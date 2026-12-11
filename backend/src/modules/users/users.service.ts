@@ -112,8 +112,10 @@ export async function createUser(
       disabled: false,
     });
     uid = created.uid;
+    logger.info({ uid, email: input.email }, "Firebase Auth user created successfully");
   } catch (error) {
-    mapAuthError(error);
+    logger.error({ err: error, email: input.email }, "Failed to create Firebase Auth user");
+    return mapAuthError(error);
   }
 
   const user: UserDocument = {
@@ -131,10 +133,14 @@ export async function createUser(
   };
 
   try {
+    logger.info({ uid, email: input.email }, "Setting custom user claims");
     await auth.setCustomUserClaims(uid, { role: input.peran });
+    logger.info({ uid, email: input.email }, "Saving user document to Firestore");
     await usersRepository.create(user);
     setCachedUser(user);
+    logger.info({ uid, email: input.email }, "User created successfully in Firestore");
   } catch (error) {
+    logger.error({ err: error, uid, email: input.email }, "Failed to create user in Firestore, rolling back Auth user");
     await auth.deleteUser(uid).catch(() => undefined);
     throw error;
   }

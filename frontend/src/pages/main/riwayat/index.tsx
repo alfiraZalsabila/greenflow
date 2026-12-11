@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { PageMeta } from "@/components/shared/page-meta";
 import { PageBreadcrumb } from "@/components/shared/page-breadcrumb";
 import { api } from "@/api/client";
@@ -14,6 +14,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 interface WateringData {
   id: string;
@@ -55,7 +56,7 @@ export default function RiwayatPenyiramanPage() {
   const offset = (page - 1) * limit;
 
   // Fetch lahan list
-  const { data: lahanList = [] } = useSuspenseQuery({
+  const { data: lahanList = [], isLoading: lahanLoading, isError: lahanError } = useQuery({
     queryKey: ["lahan"],
     queryFn: async () => {
       const result = await api.get<{ lahan: LahanData[] }>("/lahan");
@@ -63,7 +64,7 @@ export default function RiwayatPenyiramanPage() {
     },
   });
 
-  const { data, isLoading, error } = useSuspenseQuery({
+  const { data = { waterings: [], total: 0, limit, offset: 0 }, isLoading, error } = useQuery({
     queryKey: ["waterings", lahanId, limit, offset, dateFilter, typeFilter, sortBy],
     queryFn: async () => {
       if (!lahanId) return { waterings: [], total: 0, limit, offset };
@@ -75,21 +76,26 @@ export default function RiwayatPenyiramanPage() {
       if (dateFilter.to) params.append("to", dateFilter.to);
       if (typeFilter !== "all") params.append("pemicu", typeFilter);
       
-      const result = await api.get<WateringsListResponse>(
-        `/waterings?${params}`
-      );
-      
-      // Apply client-side sorting
-      const sorted = [...(result.waterings || [])];
-      if (sortBy === "efficiency") {
-        sorted.sort((a, b) => {
-          const effA = calculateEfficiency(a.moistureBeforePct, a.moistureAfterPct);
-          const effB = calculateEfficiency(b.moistureBeforePct, b.moistureAfterPct);
-          return effB - effA;
-        });
+      try {
+        const result = await api.get<WateringsListResponse>(
+          `/waterings?${params}`
+        );
+        
+        // Apply client-side sorting
+        const sorted = [...(result.waterings || [])];
+        if (sortBy === "efficiency") {
+          sorted.sort((a, b) => {
+            const effA = calculateEfficiency(a.moistureBeforePct, a.moistureAfterPct);
+            const effB = calculateEfficiency(b.moistureBeforePct, b.moistureAfterPct);
+            return effB - effA;
+          });
+        }
+        
+        return { ...result, waterings: sorted };
+      } catch (err) {
+        console.error("Error fetching waterings:", err);
+        return { waterings: [], total: 0, limit, offset };
       }
-      
-      return { ...result, waterings: sorted };
     },
   });
 
@@ -182,6 +188,19 @@ export default function RiwayatPenyiramanPage() {
       <PageBreadcrumb pageTitle="Riwayat Penyiraman" />
 
       <div className="space-y-6">
+        {/* Error Alerts */}
+        {lahanError && (
+          <Alert className="border-red-200 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-900/20 dark:text-red-300">
+            <AlertDescription>Gagal memuat data lahan. Silakan coba lagi.</AlertDescription>
+          </Alert>
+        )}
+
+        {error && (
+          <Alert className="border-red-200 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-900/20 dark:text-red-300">
+            <AlertDescription>Gagal memuat data penyiraman. Silakan coba lagi.</AlertDescription>
+          </Alert>
+        )}
+
         {/* Filters Card */}
         <Card className="p-6">
           <h3 className="mb-4 font-semibold">Filter & Pencarian</h3>
@@ -195,7 +214,7 @@ export default function RiwayatPenyiramanPage() {
                 setPage(1);
               }}>
                 <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Pilih lahan..." />
+                  <SelectValue placeholder={lahanLoading ? "Memuat lahan..." : "Pilih lahan..."} />
                 </SelectTrigger>
                 <SelectContent>
                   {lahanList.map((lahan) => (
@@ -284,16 +303,11 @@ export default function RiwayatPenyiramanPage() {
             </div>
           ) : isLoading ? (
             <div className="flex flex-col items-center justify-center gap-4 py-12">
-              <Spinner />
-              <p className="text-gray-600 dark:text-gray-400">Memuat data...</p>
-            </div>
-          ) : error ? (
-            <div className="flex flex-col items-center justify-center gap-4 py-12 text-center">
-              <div className="text-4xl">⚠️</div>
-              <p className="text-red-600 dark:text-red-400">Gagal memuat data penyiraman</p>
-              <Button onClick={() => window.location.reload()}>
-                Coba Lagi
-              </Button>
+              <div className="flex items-center justify-center">
+                <Spinner />
+              </div>
+              <p className="text-gray-600 dark:text-gray-400">Memuat data penyiraman...</p>
+              <p className="text-xs text-gray-500 dark:text-gray-500">Mohon tunggu sebentar</p>
             </div>
           ) : waterings.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-4 py-12 text-center">
@@ -325,7 +339,7 @@ export default function RiwayatPenyiramanPage() {
                 <div className="rounded-lg bg-purple-50 p-3 dark:bg-purple-900/20">
                   <p className="text-xs text-purple-600 dark:text-purple-300">Durasi Rata-rata</p>
                   <p className="mt-1 text-2xl font-bold text-purple-900 dark:text-purple-100">
-                    {Math.round(waterings.reduce((sum, w) => sum + w.durationSec, 0) / waterings.length)}s
+                    {waterings.length > 0 ? Math.round(waterings.reduce((sum, w) => sum + w.durationSec, 0) / waterings.length) : 0}s
                   </p>
                 </div>
               </div>

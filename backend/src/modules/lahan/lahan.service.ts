@@ -1,4 +1,4 @@
-import { getFirestore, type Query, type DocumentData } from "firebase-admin/firestore";
+import { getFirestore, Timestamp, type Query, type DocumentData } from "firebase-admin/firestore";
 import { LahanResponse, LahanDocument } from "./lahan.types.js";
 
 const db = getFirestore();
@@ -54,13 +54,13 @@ export class LahanService {
     data: Omit<LahanDocument, "id" | "dibuatPada" | "diperbaruiPada" | "versiSkema" | "dibuatOleh">,
     dibuatOleh: string,
   ): Promise<LahanResponse> {
-    const now = new Date();
+    const now = Timestamp.now();
     const lahanData: LahanDocument = {
       ...data,
       id: lahanId,
       dibuatOleh,
-      dibuatPada: { toDate: () => now } as any, // Firestore Timestamp mock
-      diperbaruiPada: { toDate: () => now } as any,
+      dibuatPada: now,
+      diperbaruiPada: now,
       versiSkema: 1,
     };
 
@@ -88,10 +88,10 @@ export class LahanService {
       throw new Error("Lahan tidak ditemukan");
     }
 
-    const now = new Date();
+    const now = Timestamp.now();
     const updateData = {
       ...data,
-      diperbaruiPada: { toDate: () => now } as any,
+      diperbaruiPada: now,
     };
 
     await db.collection("lahan").doc(lahanId).update(updateData);
@@ -118,10 +118,10 @@ export class LahanService {
       throw new Error("Lahan tidak ditemukan");
     }
 
-    const now = new Date();
+    const now = Timestamp.now();
     await db.collection("lahan").doc(lahanId).update({
       status: "nonaktif",
-      diperbaruiPada: { toDate: () => now } as any,
+      diperbaruiPada: now,
     });
   }
 }

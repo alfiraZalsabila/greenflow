@@ -38,7 +38,7 @@ export class NotifikasiController {
 
     const errors: Array<{ field: string; issue: string }> = [];
 
-    if (!tipe || !["kering_soil", "pump_failure", "sensor_error", "manual_trigger", "system_alert"].includes(tipe)) {
+    if (!tipe || !["kering_soil", "pump_failure", "sensor_error", "manual_trigger", "system_alert", "automatic_watering"].includes(tipe)) {
       errors.push({ field: "tipe", issue: "Tipe notifikasi tidak valid" });
     }
 

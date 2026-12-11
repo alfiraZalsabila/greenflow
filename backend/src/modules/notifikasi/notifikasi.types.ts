@@ -5,7 +5,8 @@ export type NotificationType =
   | "pump_failure"
   | "sensor_error"
   | "manual_trigger"
-  | "system_alert";
+  | "system_alert"
+  | "automatic_watering";
 
 export type NotificationSeverity = "info" | "warning" | "error";
 

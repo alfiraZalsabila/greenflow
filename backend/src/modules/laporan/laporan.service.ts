@@ -1,4 +1,6 @@
 import { getFirestore } from "firebase-admin/firestore";
+import { getDatabase } from "firebase-admin/database";
+
 import {
   LaporanOverview,
   LaporanWatering,
@@ -6,10 +8,144 @@ import {
   LaporanMoistureTrend,
   LaporanMoistureTrendReport,
 } from "./laporan.types.js";
-import { ReadingDocument } from "../readings/readings.types.js";
-import { WateringDocument } from "../waterings/waterings.types.js";
+import { getUnifiedWaterings } from "../waterings/waterings.service.js";
+import type { WateringResponse } from "../waterings/waterings.types.js";
 
 const db = getFirestore();
+const rtdb = getDatabase();
+
+/** Perkiraan laju pompa untuk estimasi volume air. */
+const PUMP_LITER_PER_MINUTE = 5;
+
+function toDate(value: unknown): Date | null {
+  if (!value) return null;
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value;
+  }
+  if (
+    typeof value === "object" &&
+    value !== null &&
+    "toDate" in value &&
+    typeof (value as { toDate: unknown }).toDate === "function"
+  ) {
+    const date = (value as { toDate: () => Date }).toDate();
+    return date instanceof Date && !Number.isNaN(date.getTime()) ? date : null;
+  }
+  if (typeof value === "string" || typeof value === "number") {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? null : date;
+  }
+  return null;
+}
+
+function inRange(value: string, from: Date, to: Date): boolean {
+  const time = Date.parse(value);
+  return !Number.isNaN(time) && time >= from.getTime() && time <= to.getTime();
+}
+
+async function getReadingsInRange(
+  lahanId: string,
+  from: Date,
+  to: Date,
+): Promise<LaporanMoistureTrend[]> {
+  // Koleksi `readings` belum tentu ada. Query hanya memakai filter lahan
+  // (single-field index) lalu rentang tanggal disaring di memori.
+  try {
+    const snap = await db
+      .collection("readings")
+      .where("lahanId", "==", lahanId)
+      .get();
+
+    return snap.docs
+      .map((doc): LaporanMoistureTrend | null => {
+        const data = doc.data();
+        const readAt = toDate(data.readAt);
+        const moisture = Number(data.moisture ?? data.moisturePct);
+        if (!readAt || !Number.isFinite(moisture)) return null;
+        if (readAt < from || readAt > to) return null;
+
+        return {
+          timestamp: readAt.toISOString(),
+          moisture: Math.round(moisture * 100) / 100,
+          isWateringEvent: false,
+        };
+      })
+      .filter((item): item is LaporanMoistureTrend => item !== null);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Status terbaru perangkat (RTDB `/irigasi/status`) sebagai satu titik tren.
+ * Tidak ada riwayat kontinu di Firebase, jadi titik ini hanya ditambahkan bila
+ * waktunya masih berada dalam periode laporan.
+ */
+async function getCurrentStatusPoint(
+  from: Date,
+  to: Date,
+): Promise<LaporanMoistureTrend | null> {
+  try {
+    const snapshot = await rtdb.ref("irigasi/status").get();
+    const value = snapshot.val() as Record<string, unknown> | null;
+    if (!value) return null;
+
+    const ts = Number(value.ts);
+    const date = Number.isFinite(ts) && ts > 0
+      ? new Date(ts)
+      : toDate(value.waktu);
+    if (!date || date < from || date > to) return null;
+
+    const tanah = value.tanah as Record<string, unknown> | undefined;
+    const moisture = Number(tanah?.rata ?? value.tanah_rata);
+    if (!Number.isFinite(moisture)) return null;
+
+    return {
+      timestamp: date.toISOString(),
+      moisture: Math.round(moisture * 100) / 100,
+      isWateringEvent: false,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function getWateringsInRange(
+  waterings: WateringResponse[],
+  from: Date,
+  to: Date,
+): WateringResponse[] {
+  return waterings.filter((item) => inRange(item.startedAt, from, to));
+}
+
+function toMoisturePoints(
+  waterings: WateringResponse[],
+): LaporanMoistureTrend[] {
+  return waterings
+    .filter((item) => item.startedAt.length > 0)
+    .map((item) => ({
+      timestamp: item.startedAt,
+      moisture: Math.round(item.moistureBeforePct * 100) / 100,
+      isWateringEvent: true,
+      wateringType: item.pemicu,
+    }));
+}
+
+function mergeTrendPoints(
+  points: LaporanMoistureTrend[],
+): LaporanMoistureTrend[] {
+  const seen = new Set<string>();
+  const merged: LaporanMoistureTrend[] = [];
+
+  for (const point of points) {
+    const key = `${point.timestamp}|${point.moisture}|${point.isWateringEvent}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    merged.push(point);
+  }
+
+  return merged.sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
+}
 
 export class LaporanService {
   /**
@@ -20,56 +156,48 @@ export class LaporanService {
     from: Date,
     to: Date,
   ): Promise<LaporanOverview> {
-    // Get all waterings in the period
-    const wateringsSnap = await db
-      .collection("waterings")
-      .where("lahanId", "==", lahanId)
-      .where("dibuatPada", ">=", from)
-      .where("dibuatPada", "<=", to)
-      .get();
+    const allWaterings = await getUnifiedWaterings(lahanId);
+    const waterings = getWateringsInRange(allWaterings, from, to);
 
-    const waterings = wateringsSnap.docs.map((doc) => doc.data() as WateringDocument);
+    const totalWaterings = waterings.length;
+    const totalAutomatic = waterings.filter((w) => w.pemicu === "otomatis").length;
+    const totalManual = waterings.filter((w) => w.pemicu === "manual").length;
 
-    // Get all readings in the period
-    const readingsSnap = await db
-      .collection("readings")
-      .where("lahanId", "==", lahanId)
-      .where("readAt", ">=", from)
-      .where("readAt", "<=", to)
-      .get();
-
-    const readings = readingsSnap.docs.map((doc) => doc.data() as ReadingDocument);
-
-    // Calculate stats
-    const totalWaterings = waterings.filter((w) => w.status === "selesai").length;
-    const totalAutomatic = waterings.filter((w) => w.status === "selesai" && w.pemicu === "otomatis").length;
-    const totalManual = waterings.filter((w) => w.status === "selesai" && w.pemicu === "manual").length;
-
-    const completedWaterings = waterings.filter((w) => w.status === "selesai");
     const avgDurationSec =
-      completedWaterings.length > 0
-        ? completedWaterings.reduce((sum, w) => sum + w.durationSec, 0) / completedWaterings.length
+      totalWaterings > 0
+        ? waterings.reduce((sum, w) => sum + (w.durationSec || 0), 0) / totalWaterings
         : 0;
 
-    // Estimate water used (assuming 5L/min pump rate)
-    const totalWaterUsedEstimate = completedWaterings.reduce((sum, w) => sum + (w.durationSec / 60) * 5, 0);
+    const totalWaterUsedEstimate = waterings.reduce(
+      (sum, w) => sum + (w.durationSec / 60) * PUMP_LITER_PER_MINUTE,
+      0,
+    );
 
-    // Moisture stats
-    const moistureValues = readings.map((r) => r.moisturePct);
+    const [readings, statusPoint] = await Promise.all([
+      getReadingsInRange(lahanId, from, to),
+      getCurrentStatusPoint(from, to),
+    ]);
+
+    const trendPoints = mergeTrendPoints([
+      ...readings,
+      ...toMoisturePoints(waterings),
+      ...(statusPoint ? [statusPoint] : []),
+    ]);
+
+    const moistureValues = trendPoints.map((point) => point.moisture);
     const moistureStats =
       moistureValues.length > 0
         ? {
             min: Math.min(...moistureValues),
             max: Math.max(...moistureValues),
-            avg: moistureValues.reduce((sum, v) => sum + v, 0) / moistureValues.length,
+            avg:
+              moistureValues.reduce((sum, value) => sum + value, 0) /
+              moistureValues.length,
           }
         : { min: 0, max: 0, avg: 0 };
 
-    // System efficiency: percentage of successful waterings
-    const systemEfficiency =
-      waterings.length > 0
-        ? (completedWaterings.length / waterings.length) * 100
-        : 0;
+    // Efisiensi sistem: seluruh riwayat tersimpan dianggap selesai.
+    const systemEfficiency = totalWaterings > 0 ? 100 : 0;
 
     return {
       lahanId,
@@ -96,35 +224,29 @@ export class LaporanService {
     from: Date,
     to: Date,
   ): Promise<LaporanWateringReport> {
-    const wateringsSnap = await db
-      .collection("waterings")
-      .where("lahanId", "==", lahanId)
-      .where("dibuatPada", ">=", from)
-      .where("dibuatPada", "<=", to)
-      .orderBy("dibuatPada", "desc")
-      .get();
+    const allWaterings = await getUnifiedWaterings(lahanId);
+    const waterings: LaporanWatering[] = getWateringsInRange(
+      allWaterings,
+      from,
+      to,
+    ).map((data) => {
+      const efficiency =
+        data.moistureAfterPct > data.moistureBeforePct
+          ? ((data.moistureAfterPct - data.moistureBeforePct) /
+              (100 - data.moistureBeforePct)) *
+            100
+          : 0;
 
-    const waterings: LaporanWatering[] = wateringsSnap.docs
-      .map((doc) => {
-        const data = doc.data() as WateringDocument;
-        if (data.status !== "selesai") return null;
-
-        const efficiency =
-          data.moistureAfterPct > data.moistureBeforePct
-            ? ((data.moistureAfterPct - data.moistureBeforePct) / (100 - data.moistureBeforePct)) * 100
-            : 0;
-
-        return {
-          id: doc.id,
-          date: data.startedAt.toDate().toISOString(),
-          type: data.pemicu,
-          durationSec: data.durationSec,
-          moistureBefore: data.moistureBeforePct,
-          moistureAfter: data.moistureAfterPct,
-          efficiency: Math.round(efficiency * 100) / 100,
-        };
-      })
-      .filter((w): w is LaporanWatering => w !== null);
+      return {
+        id: data.id,
+        date: data.startedAt,
+        type: data.pemicu,
+        durationSec: data.durationSec,
+        moistureBefore: data.moistureBeforePct,
+        moistureAfter: data.moistureAfterPct,
+        efficiency: Math.round(efficiency * 100) / 100,
+      };
+    });
 
     return {
       lahanId,
@@ -141,46 +263,19 @@ export class LaporanService {
     from: Date,
     to: Date,
   ): Promise<LaporanMoistureTrendReport> {
-    // Get all readings
-    const readingsSnap = await db
-      .collection("readings")
-      .where("lahanId", "==", lahanId)
-      .where("readAt", ">=", from)
-      .where("readAt", "<=", to)
-      .orderBy("readAt", "asc")
-      .get();
+    const allWaterings = await getUnifiedWaterings(lahanId);
+    const waterings = getWateringsInRange(allWaterings, from, to);
 
-    // Get all waterings
-    const wateringsSnap = await db
-      .collection("waterings")
-      .where("lahanId", "==", lahanId)
-      .where("dibuatPada", ">=", from)
-      .where("dibuatPada", "<=", to)
-      .get();
+    const [readings, statusPoint] = await Promise.all([
+      getReadingsInRange(lahanId, from, to),
+      getCurrentStatusPoint(from, to),
+    ]);
 
-    const readings = readingsSnap.docs.map((doc) => doc.data() as ReadingDocument);
-    const waterings = wateringsSnap.docs
-      .map((doc) => doc.data() as WateringDocument)
-      .filter((w) => w.status === "selesai");
-
-    // Create trend data
-    const data: LaporanMoistureTrend[] = readings.map((reading) => {
-      const readTime = reading.readAt.toDate();
-
-      // Check if there was a watering event at this time (within 5 minutes)
-      const wateringEvent = waterings.find((w) => {
-        const waterTime = w.startedAt.toDate();
-        const timeDiff = Math.abs(readTime.getTime() - waterTime.getTime());
-        return timeDiff < 5 * 60 * 1000; // 5 minutes
-      });
-
-      return {
-        timestamp: readTime.toISOString(),
-        moisture: Math.round(reading.moisturePct * 100) / 100,
-        isWateringEvent: !!wateringEvent,
-        wateringType: wateringEvent?.pemicu,
-      };
-    });
+    const data = mergeTrendPoints([
+      ...readings,
+      ...toMoisturePoints(waterings),
+      ...(statusPoint ? [statusPoint] : []),
+    ]);
 
     return {
       lahanId,

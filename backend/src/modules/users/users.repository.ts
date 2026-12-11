@@ -15,7 +15,7 @@ export const usersRepository = {
   },
 
   async create(user: UserDocument): Promise<void> {
-    await collection().doc(user.uid).create(user);
+    await collection().doc(user.uid).set(user);
   },
 
   async remove(uid: string): Promise<void> {

@@ -1,5 +1,10 @@
-import { getFirestore, type Query, type DocumentData } from "firebase-admin/firestore";
-import { NotifikasiResponse, NotifikasiDocument, NotificationType, NotificationSeverity } from "./notifikasi.types.js";
+import {
+  getFirestore,
+  Timestamp,
+  type Query,
+  type DocumentData,
+} from "firebase-admin/firestore";
+import { NotifikasiResponse, NotifikasiDocument } from "./notifikasi.types.js";
 
 const db = getFirestore();
 
@@ -71,7 +76,7 @@ export class NotifikasiService {
     const now = new Date();
     const notifikasiData: Omit<NotifikasiDocument, "id"> = {
       ...data,
-      dibuatPada: { toDate: () => now } as any,
+      dibuatPada: Timestamp.fromDate(now),
       versiSkema: 1,
     };
 

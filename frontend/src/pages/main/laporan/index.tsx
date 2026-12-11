@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import Chart from "react-apexcharts";
 import { PageMeta } from "@/components/shared/page-meta";
 import { PageBreadcrumb } from "@/components/shared/page-breadcrumb";
@@ -22,6 +22,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 interface LahanData {
   id: string;
@@ -82,19 +83,26 @@ export default function LaporanPage() {
   );
 
   // Fetch lahan list
-  const { data: lahanList = [] } = useSuspenseQuery({
+  const { data: lahanList = [], isLoading: lahanLoading, isError: lahanError } = useQuery({
     queryKey: ["lahan"],
     queryFn: async () => {
-      const result = await api.get<{ lahan: LahanData[] }>("/lahan");
-      return result.lahan || [];
+      try {
+        const result = await api.get<{ lahan: LahanData[] }>("/lahan");
+        return result.lahan || [];
+      } catch (err) {
+        console.error("Error fetching lahan:", err);
+        return [];
+      }
     },
   });
 
-  const fromISO = new Date(dateFrom).toISOString();
-  const toISO = new Date(dateTo).toISOString();
+  // Pakai awal hari untuk `from` dan akhir hari untuk `to` (waktu lokal),
+  // agar data pada tanggal yang dipilih ikut terhitung.
+  const fromISO = new Date(`${dateFrom}T00:00:00`).toISOString();
+  const toISO = new Date(`${dateTo}T23:59:59.999`).toISOString();
 
   // Fetch overview report
-  const { data: overviewReport, isLoading: overviewLoading } = useSuspenseQuery({
+  const { data: overviewReport, isLoading: overviewLoading, isError: overviewError } = useQuery({
     queryKey: ["laporan-overview", lahanId, fromISO, toISO],
     queryFn: async () => {
       if (!lahanId) return null;
@@ -103,14 +111,16 @@ export default function LaporanPage() {
           `/laporan/overview/${lahanId}?from=${fromISO}&to=${toISO}`
         );
         return result;
-      } catch {
+      } catch (err) {
+        console.error("Error fetching overview report:", err);
         return null;
       }
     },
+    enabled: !!lahanId,
   });
 
   // Fetch waterings report
-  const { data: wateringsReport, isLoading: wateringsLoading } = useSuspenseQuery({
+  const { data: wateringsReport, isLoading: wateringsLoading, isError: wateringsError } = useQuery({
     queryKey: ["laporan-waterings", lahanId, fromISO, toISO],
     queryFn: async () => {
       if (!lahanId) return null;
@@ -119,14 +129,16 @@ export default function LaporanPage() {
           `/laporan/waterings/${lahanId}?from=${fromISO}&to=${toISO}`
         );
         return result;
-      } catch {
+      } catch (err) {
+        console.error("Error fetching waterings report:", err);
         return null;
       }
     },
+    enabled: !!lahanId,
   });
 
   // Fetch moisture trend report
-  const { data: moistureReport, isLoading: moistureLoading } = useSuspenseQuery({
+  const { data: moistureReport, isLoading: moistureLoading, isError: moistureError } = useQuery({
     queryKey: ["laporan-moisture", lahanId, fromISO, toISO],
     queryFn: async () => {
       if (!lahanId) return null;
@@ -135,14 +147,16 @@ export default function LaporanPage() {
           `/laporan/moisture-trend/${lahanId}?from=${fromISO}&to=${toISO}`
         );
         return result;
-      } catch {
+      } catch (err) {
+        console.error("Error fetching moisture report:", err);
         return null;
       }
     },
+    enabled: !!lahanId,
   });
 
   // Prepare chart data for moisture trend
-  const moistureChartData = moistureReport ? {
+  const moistureChartData = moistureReport && moistureReport.data.length > 0 ? {
     series: [
       {
         name: "Kelembapan (%)",
@@ -178,6 +192,31 @@ export default function LaporanPage() {
       <PageBreadcrumb pageTitle="Laporan" />
 
       <div className="space-y-6">
+        {/* Error Alerts */}
+        {lahanError && (
+          <Alert className="border-red-200 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-900/20 dark:text-red-300">
+            <AlertDescription>Gagal memuat data lahan. Silakan coba lagi.</AlertDescription>
+          </Alert>
+        )}
+
+        {overviewError && (
+          <Alert className="border-red-200 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-900/20 dark:text-red-300">
+            <AlertDescription>Gagal memuat laporan ringkasan. Silakan coba lagi.</AlertDescription>
+          </Alert>
+        )}
+
+        {wateringsError && (
+          <Alert className="border-red-200 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-900/20 dark:text-red-300">
+            <AlertDescription>Gagal memuat laporan penyiraman. Silakan coba lagi.</AlertDescription>
+          </Alert>
+        )}
+
+        {moistureError && (
+          <Alert className="border-red-200 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-900/20 dark:text-red-300">
+            <AlertDescription>Gagal memuat tren kelembapan. Silakan coba lagi.</AlertDescription>
+          </Alert>
+        )}
+
         {/* Filters */}
         <Card className="p-6">
           <div className="grid gap-4 md:grid-cols-4">
@@ -187,7 +226,7 @@ export default function LaporanPage() {
               </label>
               <Select value={lahanId} onValueChange={(value) => setLahanId(value || "")}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Pilih lahan..." />
+                  <SelectValue placeholder={lahanLoading ? "Memuat lahan..." : "Pilih lahan..."} />
                 </SelectTrigger>
                 <SelectContent>
                   {lahanList.map((lahan) => (
@@ -241,7 +280,14 @@ export default function LaporanPage() {
           </div>
         </Card>
 
-        {lahanId ? (
+        {lahanLoading ? (
+          <Card className="p-12">
+            <div className="flex flex-col items-center justify-center gap-4">
+              <Spinner />
+              <p className="text-gray-600 dark:text-gray-400">Memuat data lahan...</p>
+            </div>
+          </Card>
+        ) : lahanId ? (
           <>
             {/* Tabs */}
             <Card className="p-6">
@@ -271,10 +317,14 @@ export default function LaporanPage() {
               {tab === "overview" && (
                 <div className="mt-6">
                   {overviewLoading ? (
-                    <div className="flex items-center justify-center py-12">
+                    <div className="flex flex-col items-center justify-center gap-4 py-12">
                       <Spinner />
+                      <p className="text-gray-600 dark:text-gray-400">Memuat laporan ringkasan...</p>
                     </div>
-                  ) : overviewReport ? (
+                  ) : overviewReport &&
+                    (overviewReport.totalWaterings > 0 ||
+                      overviewReport.moistureStats.max > 0 ||
+                      overviewReport.moistureStats.avg > 0) ? (
                     <div className="space-y-6">
                       <div className="grid gap-4 md:grid-cols-3">
                         <div className="rounded-lg bg-blue-50 p-4 dark:bg-blue-900/20">
@@ -342,8 +392,9 @@ export default function LaporanPage() {
               {tab === "waterings" && (
                 <div className="mt-6">
                   {wateringsLoading ? (
-                    <div className="flex items-center justify-center py-12">
+                    <div className="flex flex-col items-center justify-center gap-4 py-12">
                       <Spinner />
+                      <p className="text-gray-600 dark:text-gray-400">Memuat laporan penyiraman...</p>
                     </div>
                   ) : wateringsReport && wateringsReport.waterings.length > 0 ? (
                     <div className="overflow-x-auto">
@@ -398,8 +449,9 @@ export default function LaporanPage() {
               {tab === "moisture" && (
                 <div className="mt-6">
                   {moistureLoading ? (
-                    <div className="flex items-center justify-center py-12">
+                    <div className="flex flex-col items-center justify-center gap-4 py-12">
                       <Spinner />
+                      <p className="text-gray-600 dark:text-gray-400">Memuat tren kelembapan...</p>
                     </div>
                   ) : moistureChartData ? (
                     <div className="rounded-lg bg-gray-50 p-4 dark:bg-gray-900">
